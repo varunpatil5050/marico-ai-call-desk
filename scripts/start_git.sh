@@ -1,6 +1,6 @@
 #!/bin/bash
 # Run in the Mac Terminal: bash scripts/start_git.sh
-# Creates a separate private project repository, not a commit in the Desktop repo.
+# Creates a separate public project repository, not a commit in the Desktop repo.
 # The requested three-hour commit-metadata offset is disclosed in every commit.
 # Actual review/evidence timestamps remain unchanged.
 set -euo pipefail
@@ -92,7 +92,7 @@ if ! git remote get-url origin >/dev/null 2>&1; then
         echo "The GitHub repository name already exists. Inspect it before attaching or pushing." >&2
         exit 1
     fi
-    gh repo create "$repository_name" --private \
+    gh repo create "$repository_name" --public \
         --description "Synthetic Marico retailer voice-agent prototype, validation and requirements review" \
         --source "$project_root" --remote origin
 fi
