@@ -28,7 +28,8 @@ from websockets.exceptions import InvalidStatus, WebSocketException
 from .bill import bill_markup
 from .data import Dataset
 from .delivery import SimulatedDistributor
-from .engine import IST, LANGUAGES, RING_TIMEOUT_SECONDS, Engine
+from .engine import IST, RING_TIMEOUT_SECONDS, Engine
+from .locales import SUPPORTED_LOCALES
 from .interpret import Turn, acknowledgement, local_turn
 from .providers import ProviderError, Providers
 from .store import RuleViolation, Store, identifier
@@ -410,7 +411,7 @@ async def bridge_voice(browser, stt, engine, call, providers):
 
     async def set_recognition_language(language):
         nonlocal pending_language
-        if language == (pending_language or recognition_language) or (language != "auto" and language not in LANGUAGES.values()):
+        if language == (pending_language or recognition_language) or (language != "auto" and language not in SUPPORTED_LOCALES):
             return
         await stt.send(json.dumps({"event": "config.update", "language_code": language}))
         pending_language = language

@@ -12,15 +12,17 @@ from zoneinfo import ZoneInfo
 from .interpret import (
     BOX_RE, FINISHED_SHOPPING, INQUIRY_INTENTS, OFFER_KINDS, PACK_RE, QUANTITY_CORRECTION, STOCK_LIST_INTENTS, STOCK_OFFER_KINDS,
     SUGGESTION_KINDS, LineIntent, Turn, accepts_stock_offer, accepts_suggestion, acknowledgement,
-    call_question, callback_preference, carton_quantity,
+    call_question, callback_days, callback_preference, carton_quantity,
     catalog_candidates, conflicting_product, contains_number, explicit_control, is_negative, is_order_confirmation, normalize,
     pack_key, quantity_replacement, removal_requested, replacement_candidates, shelf_report, speech_text, stock_pack_candidates,
 )
 from .marathi import MARATHI_COPY
+from .locales import LANGUAGES, REGIONAL_UNIT
+from .regional_copy import REGIONAL_COPY
+from .regional_speech import FINISHED as REGIONAL_FINISHED
 from .store import PriceChanged, QuoteExpired, RuleViolation, identifier
 
 
-LANGUAGES = {"Hindi": "hi-IN", "Tamil": "ta-IN", "English": "en-IN", "Marathi": "mr-IN"}
 IST = ZoneInfo("Asia/Kolkata")
 CALLBACK_OPERATING_HOURS = (time(10), time(19))
 RING_TIMEOUT_SECONDS = 45
@@ -242,7 +244,7 @@ def replenishment_target(history, cadence):
 
 def callback_slot(text, callback_time, relation, simulated_at, preferred_window):
     value = normalize(text)
-    days = re.findall(r"\b(today|tomorrow)\b", value)
+    days = callback_days(value)
     ambiguous_clock = re.search(r"\b(?:at|after|before) (?:[1-9]|1[0-2]):\d\d\b(?!\s*[ap]\.?\s*m\b)", value)
     if (not callback_time or simulated_at is None or len(days) != 1 or ambiguous_clock
             or re.search(r"\b(or|if|unless|maybe|next)\b", value)
@@ -426,6 +428,8 @@ class Engine:
     def _phrase(self, call, key, **fields):
         if call.language == "mr-IN":
             return MARATHI_COPY[key].format(**fields)
+        if call.language in REGIONAL_COPY:
+            return REGIONAL_COPY[call.language][key].format(**fields)
         column = {"en-IN": 0, "hi-IN": 1, "ta-IN": 2}[call.language]
         return COPY[key][column].format(**fields)
 
@@ -540,6 +544,9 @@ class Engine:
     def line_description(lines, language):
         if language == "mr-IN":
             return ", ".join(f"{line['name']} {line['pack']} चे {line['quantity']} नग" for line in lines)
+        if language in REGIONAL_UNIT:
+            unit = REGIONAL_UNIT[language]
+            return ", ".join(f"{line['name']} {line['pack']}, {line['quantity']} {unit}" for line in lines)
         word = {"en-IN": "units of", "hi-IN": "पीस", "ta-IN": "பீஸ்"}[language]
         return ", ".join(f"{line['quantity']} {word} {line['name']} {line['pack']}" for line in lines)
 
@@ -1334,7 +1341,8 @@ class Engine:
             elif turn.intent == "review":
                 self._invalidate(call)
                 if (call.pending and not call.remaining_edits and call.pending["kind"] in OFFER_KINDS
-                        and FINISHED_SHOPPING.fullmatch(acknowledgement(text))):
+                        and (FINISHED_SHOPPING.fullmatch(acknowledgement(text))
+                             or REGIONAL_FINISHED.fullmatch(acknowledgement(text)))):
                     call.pending = None
                 self._review(call)
             elif turn.intent == "cart_summary":

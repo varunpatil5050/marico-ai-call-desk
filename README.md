@@ -89,7 +89,9 @@ Select the simulated date, time and call mode to see the number of eligible reta
 
 Copy `.env.example` to `.env` and set `SARVAM_API_KEY` locally. Set `GEMINI_API_KEY` to enable the secondary conversation provider. Restart the process, select **Live microphone**, and grant microphone access when answering. Provider keys remain on the server.
 
-Speech recognition starts in the retailer’s preferred language. For R003, try **आप किस बारे में फोन कर रहे हैं?** or **जी हाँ, Friends Provisions से बात हो रही है**. Once the shop is verified, you can ask **आपके पास पैराशूट 500 एमएल के पंद्रह पीस हैं क्या?** or end the call with **अभी बात नहीं कर सकते**. Use **Listen in** to change the recognizer to English, Tamil or automatic detection. Choose **AI text rehearsal** to use the same interpreter with typed input and see the latest decision under **Decision trace**. The offline typed simulator remains available without keys.
+Speech recognition starts in the retailer’s preferred language. The desk has voice paths for Hindi, Tamil, Marathi, Gujarati, Telugu, Kannada and Bengali, with English available as an additional call language. **Listen in** switches the recognizer or selects automatic detection. Ask the agent to change languages to switch the spoken replies while retaining the cart. For R003, try **जी हाँ, Friends Provisions से बात हो रही है**, or choose **AI text rehearsal** to see the decision trace without a microphone. The offline typed simulator remains available without keys.
+
+For the added languages, try R005 (Gujarati, 17:00 IST), R013 (Telugu, 15:00 IST), R015 (Kannada, 10:00 IST), or R017 (Bengali, 15:00 IST). The test suite exercises retailer selection, localized prompts, stock and price queries, quantity changes, explicit read-back confirmation and callback capture. Microphone quality and latency have a separate live acceptance run.
 
 For a mid-call correction, try **Saffola Masala Oats चाहिए, और Saffola Gold निकाल दीजिए**. Once the agent asks for the packet count, **10 piece** answers that question. Ask **what's in my order so far?** to hear the draft and its total. Use **read back** when you're ready to place it.
 

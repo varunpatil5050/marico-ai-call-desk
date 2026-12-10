@@ -14,7 +14,7 @@ This pack explains the architecture, business logic, expected impact and roadmap
 | Area | Status |
 |---|---|
 | Scripted scenarios | **Measured**: 26/26 pass (19 workbook scenarios, 6 brief variations, 1 Tamil checkout) |
-| Automated tests | **Measured**: 72 Python tests (incl. 8 distributor fault tests) and 3 JavaScript playback tests pass |
+| Automated tests | **Measured**: 100 Python tests and 5 JavaScript playback tests pass, including transcript-driven checkout with the four newly supported locales |
 | Live microphone orders | **Measured**: Hindi R003 confirmed ₹1,760; Hindi-to-English R064 confirmed and acknowledged ₹3,964. Tamil R031 reached the substitute offer but ended without an order after a misheard "yes" |
 | Voice latency | **Measured, below target**: median reply start 1.7 to 4.4 s against a 1.2 s goal; streaming playback added since, not yet re-measured |
 | Still open | ₹6,536 R064 reference basket by microphone, Tamil ₹352 checkout by microphone, 24-call benchmark |
@@ -179,7 +179,7 @@ The agent stops selling and creates a typed follow-up for the right owner when:
 | Brief dimension | How the agent moves it | Prototype evidence | Pilot metric |
 |---|---|---|---|
 | Calling productivity | Thousands of parallel calls, each timed to the retailer's preferred window; humans handle only exceptions | Queue ranks and gates retailers automatically | Eligible outlets attempted per staff-hour (incl. follow-up and QA time); unique reach |
-| Retailer engagement | Native-language conversation, remembers their history, calls at their time, honours "call me after 5" | 10 workbook languages configured; Hindi/English live, Tamil partially live; callback slots computed from the retailer's window | Meaningful conversations / connected calls; callback completion; opt-out rate |
+| Retailer engagement | Native-language conversation, remembers their history, calls at their time, honours "call me after 5" | Seven workbook-language voice paths are configured, plus English. Callback tests check the retailer's calling window. | Meaningful conversations / connected calls; callback completion; opt-out rate |
 | Order conversion | Suggests the right SKU at the right time from cadence; turns out-of-stock into an accepted substitute instead of a lost line | R064 and R031 substitute flows; quantity capped to real stock | Share of eligible outlets with a fulfilled order (primary); confirmed / connected |
 | Average order value | One relevant cross-sell or value upsell per call; quantity suggestion anchored on history | R041 trade-up; R003 shelf-based top-up | Billed value per fulfilled order vs control |
 | Assortment penetration | Validated cross-sell hints introduce categories new to the outlet | Hint validation against history and stock | Outlets ordering an SKU new to them in the lookback |
