@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.0",
+  "external_order_ref": "5a330207bd2a436e8e006d1ddc32a3de",
+  "retailer_id": "R064",
+  "distributor_id": "D007",
+  "currency": "INR",
+  "lines": [
+    {
+      "sku_id": "P001",
+      "name": "Parachute Coconut Oil",
+      "pack": "500 ml",
+      "quantity": 14,
+      "billing_price_paise": 17600
+    },
+    {
+      "sku_id": "P005",
+      "name": "Parachute Advansed Aloe Vera",
+      "pack": "200 ml",
+      "quantity": 15,
+      "billing_price_paise": 10000
+    }
+  ],
+  "order_total_paise": 396400,
+  "confirmation_status": "confirmed",
+  "confirmed_at": "2026-12-08T14:03:15+00:00",
+  "integration_status": "acknowledged",
+  "receipt": "SIM-5A330207"
+}

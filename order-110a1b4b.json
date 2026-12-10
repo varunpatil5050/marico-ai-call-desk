@@ -1,0 +1,21 @@
+{
+  "schema_version": "1.0",
+  "external_order_ref": "110a1b4b100e419b9ca599771f3a805d",
+  "retailer_id": "R003",
+  "distributor_id": "D001",
+  "currency": "INR",
+  "lines": [
+    {
+      "sku_id": "P001",
+      "name": "Parachute Coconut Oil",
+      "pack": "500 ml",
+      "quantity": 10,
+      "billing_price_paise": 17600
+    }
+  ],
+  "order_total_paise": 176000,
+  "confirmation_status": "confirmed",
+  "confirmed_at": "2026-12-08T13:37:06+00:00",
+  "integration_status": "acknowledged",
+  "receipt": "SIM-110A1B4B"
+}

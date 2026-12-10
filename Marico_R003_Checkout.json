@@ -1,0 +1,87 @@
+{
+  "mode": "typed simulator",
+  "database": "isolated workbook fixture",
+  "r001_status": "blocked",
+  "r003_call_id": "8642db48bc7f48c785f615ec1c19eece",
+  "r003_status": "confirmed",
+  "decision_trace": [
+    {
+      "code": "DIAL",
+      "detail": "Simulated dial within 15:00-17:00 IST."
+    },
+    {
+      "code": "IDENTITY_VERIFIED",
+      "detail": "R003"
+    },
+    {
+      "code": "AVAILABILITY_CONFIRMED",
+      "detail": "Retailer agreed to talk now."
+    },
+    {
+      "code": "CART_EDIT",
+      "detail": "P001 · 15 units"
+    },
+    {
+      "code": "CART_EDIT",
+      "detail": "P006 · 10 units"
+    },
+    {
+      "code": "READBACK_CREATED",
+      "detail": "Cart revision 1, ₹4320."
+    },
+    {
+      "code": "READBACK_INVALIDATED",
+      "detail": "A fresh read-back and confirmation are required."
+    },
+    {
+      "code": "CONFIRMATION_BLOCK",
+      "detail": "No eligible completed read-back for this turn."
+    },
+    {
+      "code": "READBACK_CREATED",
+      "detail": "Cart revision 1, ₹4320."
+    },
+    {
+      "code": "READBACK_COMPLETE",
+      "detail": "Latest summary was presented."
+    },
+    {
+      "code": "ORDER_CAPTURED",
+      "detail": "9cbb4abc06254d8e88ac6fafe34986dd"
+    }
+  ],
+  "durable_record_counts": {
+    "orders": 1,
+    "stock_movements": 2,
+    "outbox": 1,
+    "distributor_receipts": 1
+  },
+  "order": {
+    "schema_version": "1.0",
+    "external_order_ref": "9cbb4abc06254d8e88ac6fafe34986dd",
+    "retailer_id": "R003",
+    "distributor_id": "D001",
+    "currency": "INR",
+    "lines": [
+      {
+        "sku_id": "P001",
+        "name": "Parachute Coconut Oil",
+        "pack": "500 ml",
+        "quantity": 15,
+        "billing_price_paise": 17600
+      },
+      {
+        "sku_id": "P006",
+        "name": "Saffola Gold",
+        "pack": "1 litre",
+        "quantity": 10,
+        "billing_price_paise": 16800
+      }
+    ],
+    "order_total_paise": 432000,
+    "confirmation_status": "confirmed",
+    "confirmed_at": "2026-12-08T13:47:32+00:00",
+    "integration_status": "acknowledged",
+    "receipt": "SIM-9CBB4ABC"
+  }
+}

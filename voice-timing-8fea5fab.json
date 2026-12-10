@@ -1,0 +1,102 @@
+{
+  "call_id": "8fea5fab0a3c452e9be3eb7e58b01f0c",
+  "retailer_id": "R003",
+  "status": "confirmed",
+  "started_at": "2026-12-08T13:35:31.336Z",
+  "browser": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+  "context_sample_rate_hz": 48000,
+  "network": "4g",
+  "microphone_frame_ms": 100,
+  "measurement": "Estimated speech end from STT audio offsets to browser playing. Interruptions use microphone level onset to browser audio pause.",
+  "turns": [
+    {
+      "turn_id": "ccc3fa493824406e888c638b6cf8499b",
+      "speech_end_s": 14.4,
+      "processing_ms": 3417,
+      "intent": "identity_yes",
+      "words": 9,
+      "reply_start_ms": 4652,
+      "playback_completed_ms": 3475
+    },
+    {
+      "turn_id": "1d1ca8425b074719a9de3b5206994256",
+      "speech_end_s": 24.1,
+      "processing_ms": 1,
+      "intent": "available",
+      "words": 1,
+      "reply_start_ms": 863,
+      "playback_completed_ms": 1910
+    },
+    {
+      "turn_id": "2f5e621101d1409a9f4fffae6a80020c",
+      "speech_end_s": 32.3,
+      "processing_ms": 1532,
+      "intent": "edit",
+      "words": 7,
+      "reply_start_ms": 4373,
+      "playback_completed_ms": 5337
+    },
+    {
+      "turn_id": "05a45c8336964c5bbeec857a37639f5a",
+      "speech_end_s": 44.9,
+      "processing_ms": 1531,
+      "intent": "review",
+      "words": 2,
+      "reply_start_ms": 6039
+    },
+    {
+      "turn_id": "9e4a9e8ce3f849388f91dc0274c4657f",
+      "interruption_ms": 353,
+      "speech_end_s": 56.8,
+      "processing_ms": 3277,
+      "intent": "review",
+      "words": 1
+    },
+    {
+      "turn_id": "b0757721debe487ca106b44c5be5d3f3",
+      "speech_end_s": 60.7,
+      "processing_ms": 0,
+      "intent": "wait",
+      "words": 1,
+      "reply_start_ms": 1299,
+      "playback_completed_ms": 1801
+    },
+    {
+      "turn_id": "1730b85dbea84ed2841fb697883b5d41",
+      "speech_end_s": 71.8,
+      "processing_ms": 1748,
+      "intent": "review",
+      "words": 3
+    },
+    {
+      "turn_id": "3da220b3d0f940e181a70b626c0e5e64",
+      "speech_end_s": 76.8,
+      "processing_ms": 1377,
+      "intent": "review",
+      "words": 2,
+      "reply_start_ms": 6508,
+      "playback_completed_ms": 8349
+    },
+    {
+      "turn_id": "4a28c615139440c4b40e0b14e8e28a73",
+      "speech_end_s": 94.7,
+      "processing_ms": 6,
+      "intent": "confirm",
+      "words": 1,
+      "reply_start_ms": 3947,
+      "playback_completed_ms": 6897
+    }
+  ],
+  "checkout_events": [
+    "READBACK_CREATED",
+    "READBACK_INVALIDATED",
+    "READBACK_CREATED",
+    "READBACK_INVALIDATED",
+    "READBACK_CREATED",
+    "READBACK_INVALIDATED",
+    "READBACK_CREATED",
+    "READBACK_COMPLETE",
+    "ORDER_CAPTURED"
+  ],
+  "order_ref": "110a1b4b100e419b9ca599771f3a805d"
+}

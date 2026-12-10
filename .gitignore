@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.runtime/
+*.py[cod]
+Marico_Prototype_Starter.zip
+*.sqlite3
+*.sqlite3-*
+.DS_Store
+

@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Marico · General Trade Call Desk</title>
+  <link rel="stylesheet" href="/assets/style.css">
+  <script type="module" src="/assets/app.js?v=15"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <div><span class="brand">marico</span><h1>General Trade Call Desk</h1></div>
+      <div class="header-status">
+        <span id="provider" class="pill">Checking voice setup</span>
+        <span id="delivery-profile" class="pill" hidden></span>
+        <span id="snapshot" class="snapshot"></span>
+      </div>
+    </div>
+  </header>
+  <main>
+    <div id="notice" role="status" aria-live="polite" hidden></div>
+    <div class="layout">
+      <section class="card controls" aria-labelledby="queue-title">
+        <h2 id="queue-title">Call queue</h2>
+        <p class="muted">Synthetic retailers</p>
+        <div id="fixtures" class="fixtures" aria-label="Demo retailers"></div>
+        <label for="retailer">Retailer</label>
+        <select id="retailer"></select>
+        <div id="retailer-details" class="retailer-details"></div>
+        <label for="call-day">Simulated date</label>
+        <input id="call-day" type="date" required>
+        <label for="clock">Simulated time in IST</label>
+        <input id="clock" type="time" required>
+        <label for="mode">Call mode</label>
+        <select id="mode" disabled>
+          <option value="text">Typed simulator</option>
+          <option value="ai_text">AI text rehearsal</option>
+          <option value="voice">Live microphone</option>
+        </select>
+        <p id="queue-count" class="muted" aria-live="polite"></p>
+        <p id="queue-reason" class="muted"></p>
+        <p id="queue-score" class="muted"></p>
+        <button id="dial-next" class="secondary" type="button" disabled>Call next</button>
+        <button id="dial" class="primary" type="button" disabled>Simulate outbound call</button>
+      </section>
+      <section class="card conversation" aria-labelledby="conversation-title">
+        <div class="card-heading">
+          <div><h2 id="conversation-title">Conversation</h2><p class="muted" id="call-meta">Select a retailer to begin</p></div>
+          <span id="state" class="pill neutral">Ready</span>
+        </div>
+        <div id="transcript" class="transcript" role="log" aria-live="polite">
+          <p class="empty">Call transcript will appear here.</p>
+        </div>
+        <div id="interim" class="muted interim" aria-live="off"></div>
+        <div id="answer-actions" class="actions" hidden>
+          <button id="answer" class="primary" type="button">Answer call</button>
+          <button id="decline" class="secondary" type="button">End call</button>
+        </div>
+        <button id="retry-audio" class="secondary" type="button" hidden>Retry audio</button>
+        <form id="typed" class="typed" hidden>
+          <label class="sr-only" for="message">Retailer message</label>
+          <input id="message" maxlength="700" placeholder="Speak as the retailer using text" autocomplete="off" required>
+          <button class="primary" type="submit">Send</button>
+        </form>
+        <div id="voice-actions" class="actions" hidden>
+          <div class="voice-listening">
+            <label for="recognition-language">Listen in</label>
+            <select id="recognition-language" disabled>
+              <option value="hi-IN">Hindi / Hinglish</option>
+              <option value="en-IN">English</option>
+              <option value="ta-IN">Tamil</option>
+              <option value="mr-IN">Marathi</option>
+              <option value="auto">Auto detect</option>
+            </select>
+            <span id="listening" class="muted">Connecting microphone</span>
+          </div>
+          <button id="hangup" class="secondary" type="button">End call</button>
+        </div>
+        <details id="examples" hidden>
+          <summary>Typed test examples</summary>
+          <div id="suggestions" class="suggestions"></div>
+        </details>
+      </section>
+      <section class="card order" aria-labelledby="order-title">
+        <div class="card-heading">
+          <div><h2 id="order-title">Order desk</h2><p class="muted" id="distributor">Awaiting a retailer</p></div>
+          <span id="cart-state" class="pill neutral">Draft</span>
+        </div>
+        <div id="lines" class="order-lines"><p class="empty">The cart is empty.</p></div>
+        <div class="total"><span>Billing total</span><strong id="total">₹0</strong></div>
+        <p id="receipt" class="muted"></p>
+        <p id="confirmation-hint" class="muted" role="status" hidden></p>
+        <div class="order-actions">
+          <a id="current-bill" class="action-link" target="_blank" rel="noopener" hidden>View bill</a>
+          <button id="export" type="button" class="secondary" hidden>Download order JSON</button>
+          <a class="text-link" href="#order-history">Past orders</a>
+        </div>
+    <div id="demand" hidden><h3>Unmet demand</h3><div id="gaps"></div></div>
+      </section>
+    </div>
+    <section class="card evidence" id="order-history" aria-labelledby="history-title">
+      <div class="card-heading history-heading">
+        <h2 id="history-title">Past orders</h2>
+        <label class="history-filter">Retailer
+          <select id="history-retailer" disabled><option value="">All retailers</option></select>
+        </label>
+      </div>
+      <p id="history-message" class="empty" role="status">Loading orders.</p>
+      <div id="history-table" class="table-wrap" hidden>
+        <table class="order-table">
+          <thead>
+            <tr>
+              <th scope="col">Order</th><th scope="col">Retailer</th><th scope="col">Confirmed (IST)</th>
+              <th scope="col">Status</th><th scope="col" class="number">Total</th><th scope="col">Bill</th>
+            </tr>
+          </thead>
+          <tbody id="history-rows"></tbody>
+        </table>
+      </div>
+      <button id="history-more" type="button" class="secondary" hidden>Show more orders</button>
+    </section>
+    <section class="card evidence" aria-labelledby="evidence-title">
+      <div class="card-heading"><h2 id="evidence-title">Decision trace</h2><span id="revision" class="muted"></span></div>
+      <ol id="trace" class="trace"><li class="empty">Call decisions will appear here.</li></ol>
+    </section>
+    <section id="voice-timing" class="card evidence" aria-labelledby="voice-timing-title" hidden>
+      <div class="card-heading"><h2 id="voice-timing-title">Voice timing</h2><button id="export-timing" class="secondary" type="button" disabled>Download timing trace</button></div>
+      <ol class="trace">
+        <li><span>Speech end to reply playback</span><strong id="reply-timing"></strong></li>
+        <li><span>Median fetch to playable audio</span><strong id="audio-fetch-timing"></strong></li>
+        <li><span>Speech start to interrupted playback</span><strong id="interrupt-timing"></strong></li>
+      </ol>
+      <p class="muted">Estimates from microphone audio and browser playback events.</p>
+    </section>
+    <section class="card evidence" aria-labelledby="activity-title">
+      <div class="card-heading"><h2 id="activity-title">Saved activity</h2><button id="refresh" class="secondary" type="button">Refresh</button></div>
+      <div id="activity"><p class="empty">Loading activity.</p></div>
+    </section>
+  </main>
+</body>
+</html>

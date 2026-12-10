@@ -1,0 +1,272 @@
+{
+  "call_id": "2fea5de3d3a5425ebfae374dd501d163",
+  "retailer_id": "R064",
+  "status": "confirmed",
+  "started_at": "2026-12-08T13:58:30.976Z",
+  "browser": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+  "context_sample_rate_hz": 48000,
+  "network": "4g",
+  "microphone_frame_ms": 100,
+  "measurement": "Estimated speech end from STT audio offsets to browser playing. Interruptions use microphone level onset to browser audio pause.",
+  "turns": [
+    {
+      "turn_id": "e352e58c9dce4073b0ed8c0109a3289c",
+      "speech_end_s": 9.9,
+      "processing_ms": 3,
+      "intent": "identity_yes",
+      "words": 1,
+      "audio_fetch_ms": 2260,
+      "reply_start_ms": 2452,
+      "playback_completed_ms": 3576
+    },
+    {
+      "turn_id": "790aac55d1484519b1369f223d5e0268",
+      "speech_end_s": 18.5,
+      "processing_ms": 3791,
+      "intent": "available",
+      "words": 3,
+      "audio_fetch_ms": 1329,
+      "reply_start_ms": 5333,
+      "playback_completed_ms": 1977
+    },
+    {
+      "turn_id": "66225ef5f3e44e5593246d9639418e0f",
+      "speech_end_s": 27.5,
+      "processing_ms": 243,
+      "intent": "answer",
+      "words": 1,
+      "audio_fetch_ms": 2178,
+      "reply_start_ms": 2621,
+      "playback_completed_ms": 3421
+    },
+    {
+      "turn_id": "dc7d895af8324f79a61826c6db86a59c",
+      "speech_end_s": 36.9,
+      "processing_ms": 6005,
+      "intent": "clarify",
+      "words": 3,
+      "audio_fetch_ms": 1473,
+      "reply_start_ms": 7636,
+      "playback_completed_ms": 3155
+    },
+    {
+      "turn_id": "fb3164cae0d34c6f8d06191cde07771b",
+      "speech_end_s": 51.8,
+      "processing_ms": 6002,
+      "intent": "clarify",
+      "words": 1
+    },
+    {
+      "turn_id": "e3ea2ec784da48a0b1bcb8fd589b16ee",
+      "speech_end_s": 55.9,
+      "processing_ms": 2891,
+      "intent": "edit",
+      "words": 4
+    },
+    {
+      "turn_id": "2f92fe419325491280d0526e676481b6",
+      "speech_end_s": 58.8,
+      "processing_ms": 1124,
+      "intent": "edit",
+      "words": 5,
+      "audio_fetch_ms": 7468,
+      "reply_start_ms": 10700,
+      "playback_completed_ms": 10760
+    },
+    {
+      "turn_id": "7f2765004f3942cf80d029da8368c832",
+      "speech_end_s": 83,
+      "processing_ms": 1325,
+      "intent": "edit",
+      "words": 4,
+      "audio_fetch_ms": 2402,
+      "reply_start_ms": 3938,
+      "playback_completed_ms": 5029
+    },
+    {
+      "turn_id": "20b63df3bdcb4901bfaa833e78cce79d",
+      "speech_end_s": 95.1,
+      "processing_ms": 5,
+      "intent": "edit",
+      "words": 1,
+      "audio_fetch_ms": 2771,
+      "reply_start_ms": 2965,
+      "playback_completed_ms": 5678
+    },
+    {
+      "turn_id": "91030a91d72c4eae95e3655aa2e72ca4",
+      "speech_end_s": 107.6,
+      "processing_ms": 1455,
+      "intent": "confirm",
+      "words": 1
+    },
+    {
+      "turn_id": "10d4512491384597bdb53b27789df4d9",
+      "speech_end_s": 109.7,
+      "processing_ms": 0,
+      "intent": "switch",
+      "words": 5,
+      "audio_fetch_ms": 2190,
+      "reply_start_ms": 2502,
+      "playback_completed_ms": 2399
+    },
+    {
+      "turn_id": "3a74c82ea94d415fb24961bf22e24847",
+      "speech_end_s": 119.3,
+      "processing_ms": 5,
+      "intent": "edit",
+      "words": 7,
+      "audio_fetch_ms": 3005,
+      "reply_start_ms": 3255,
+      "playback_completed_ms": 3315
+    },
+    {
+      "turn_id": "71abe2194a3a45d7ab477da70b2d398e",
+      "speech_end_s": 138.9,
+      "processing_ms": 5,
+      "intent": "edit",
+      "words": 11,
+      "audio_fetch_ms": 4500,
+      "reply_start_ms": 4679,
+      "playback_completed_ms": 9941
+    },
+    {
+      "turn_id": "c1d8163a83ed4d5697393c176952ed14",
+      "speech_end_s": 154.8,
+      "processing_ms": 4,
+      "intent": "edit",
+      "words": 1,
+      "audio_fetch_ms": 14,
+      "reply_start_ms": 275,
+      "playback_completed_ms": 9985
+    },
+    {
+      "turn_id": "51988edb3c97492b99e6755e0047e5c1",
+      "speech_end_s": 170.3,
+      "processing_ms": 1553,
+      "intent": "clarify",
+      "words": 4
+    },
+    {
+      "turn_id": "6a216f58cdd94fee9ba18154eae86ab6",
+      "speech_end_s": 173.2,
+      "processing_ms": 3,
+      "intent": "edit",
+      "words": 4,
+      "audio_fetch_ms": 5503,
+      "reply_start_ms": 5803
+    },
+    {
+      "turn_id": "2b864a109c054279bf80acaff949deb9",
+      "interruption_ms": 461,
+      "speech_end_s": 184.9,
+      "processing_ms": 1386,
+      "intent": "edit",
+      "words": 8,
+      "audio_fetch_ms": 13,
+      "reply_start_ms": 1662,
+      "playback_completed_ms": 3329
+    },
+    {
+      "turn_id": "e6a073a244f844a19f8da81de19a0550",
+      "speech_end_s": 194.3,
+      "processing_ms": 2885,
+      "intent": "edit",
+      "words": 8
+    },
+    {
+      "turn_id": "8c918f84201c480c8f5bbcbc001b9e04",
+      "speech_end_s": 196.1,
+      "processing_ms": 1293,
+      "intent": "edit",
+      "words": 2
+    },
+    {
+      "turn_id": "0435bfdefea74c5081c46bb565e664ca",
+      "speech_end_s": 198.1,
+      "processing_ms": 4,
+      "intent": "edit",
+      "words": 2,
+      "audio_fetch_ms": 5489,
+      "reply_start_ms": 6055,
+      "playback_completed_ms": 6525
+    },
+    {
+      "turn_id": "cdf4a4601f484263853753198f3c59bf",
+      "speech_end_s": 213.5,
+      "processing_ms": 1229,
+      "intent": "clarify",
+      "words": 4,
+      "audio_fetch_ms": 15,
+      "reply_start_ms": 1457,
+      "playback_completed_ms": 3322
+    },
+    {
+      "turn_id": "db026d1020d54c8e81964157faac0bac",
+      "speech_end_s": 220.7,
+      "processing_ms": 1807,
+      "intent": "cart_summary",
+      "words": 6
+    },
+    {
+      "turn_id": "d4d473494c094954aac7139d1460399c",
+      "speech_end_s": 235.3,
+      "processing_ms": 1606,
+      "intent": "clarify",
+      "words": 2,
+      "audio_fetch_ms": 710,
+      "reply_start_ms": 2504,
+      "playback_completed_ms": 1626
+    },
+    {
+      "turn_id": "7fe296cd1e834b66b80e014f6a203269",
+      "speech_end_s": 245.5,
+      "processing_ms": 777,
+      "intent": "clarify",
+      "words": 4,
+      "audio_fetch_ms": 16,
+      "reply_start_ms": 947,
+      "playback_completed_ms": 3341
+    },
+    {
+      "turn_id": "aaf0a2ad1b0b46ccac4b53bf7aaf3f93",
+      "speech_end_s": 253,
+      "processing_ms": 1062,
+      "intent": "confirm",
+      "words": 3
+    },
+    {
+      "turn_id": "bf23476279554928a53eb5611843accd",
+      "speech_end_s": 266.2,
+      "processing_ms": 0,
+      "intent": "confirm",
+      "words": 1,
+      "audio_fetch_ms": 4,
+      "reply_start_ms": 170,
+      "playback_completed_ms": 15067
+    },
+    {
+      "turn_id": "9bb32342e5c543f4ac946e0a237e02e7",
+      "speech_end_s": 283.3,
+      "processing_ms": 5,
+      "intent": "confirm",
+      "words": 1,
+      "audio_fetch_ms": 4251,
+      "reply_start_ms": 4441,
+      "playback_completed_ms": 5103
+    }
+  ],
+  "checkout_events": [
+    "CONFIRMATION_BLOCK",
+    "READBACK_CREATED",
+    "READBACK_INVALIDATED",
+    "CONFIRMATION_BLOCK",
+    "READBACK_CREATED",
+    "READBACK_INVALIDATED",
+    "CONFIRMATION_BLOCK",
+    "READBACK_CREATED",
+    "READBACK_COMPLETE",
+    "ORDER_CAPTURED"
+  ],
+  "order_ref": "5a330207bd2a436e8e006d1ddc32a3de"
+}

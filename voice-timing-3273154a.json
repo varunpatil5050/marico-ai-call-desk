@@ -1,0 +1,132 @@
+{
+  "call_id": "3273154ad2fc4ae999c0d9e5ae80b3dd",
+  "retailer_id": "R031",
+  "status": "declined",
+  "started_at": "2026-12-08T14:27:36.756Z",
+  "browser": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+  "context_sample_rate_hz": 48000,
+  "network": "4g",
+  "microphone_frame_ms": 100,
+  "measurement": "Estimated speech end from STT audio offsets to browser playing. Interruptions use microphone level onset to browser audio pause.",
+  "turns": [
+    {
+      "turn_id": "9cf1fa13aa2344e9a71683165ec4b985",
+      "speech_end_s": 12.3,
+      "processing_ms": 3,
+      "intent": "identity_yes",
+      "words": 1,
+      "audio_fetch_ms": 1486,
+      "reply_start_ms": 1618,
+      "playback_completed_ms": 2800
+    },
+    {
+      "turn_id": "70e9c7ff9d2f4c3f9aff598817e63f67",
+      "speech_end_s": 19.7,
+      "processing_ms": 0,
+      "intent": "available",
+      "words": 1,
+      "audio_fetch_ms": 829,
+      "reply_start_ms": 994,
+      "playback_completed_ms": 1216
+    },
+    {
+      "turn_id": "2a5734cfc0b54836980e6dc2aefd3693",
+      "speech_end_s": 30.8,
+      "processing_ms": 3239,
+      "intent": "edit",
+      "words": 4,
+      "audio_fetch_ms": 4914,
+      "reply_start_ms": 8332,
+      "playback_completed_ms": 8918
+    },
+    {
+      "turn_id": "9ef9f5544b8649e5baabad7511ef69b6",
+      "speech_end_s": 52.5,
+      "processing_ms": 4,
+      "intent": "edit",
+      "words": 5,
+      "audio_fetch_ms": 4,
+      "reply_start_ms": 175,
+      "playback_completed_ms": 8945
+    },
+    {
+      "turn_id": "de98b25479b54bea88e46959c5f3ac72",
+      "speech_end_s": 66.9,
+      "processing_ms": 9,
+      "intent": "edit",
+      "words": 5,
+      "audio_fetch_ms": 4519,
+      "reply_start_ms": 4843,
+      "playback_completed_ms": 10007
+    },
+    {
+      "turn_id": "3857629689bf452eb40757706f848d12",
+      "speech_end_s": 83.3,
+      "processing_ms": 1435,
+      "intent": "acknowledge",
+      "words": 1,
+      "audio_fetch_ms": 3,
+      "reply_start_ms": 1677,
+      "playback_completed_ms": 1213
+    },
+    {
+      "turn_id": "8ef19b39f7834a2f825917ddf6532193",
+      "speech_end_s": 93.9,
+      "processing_ms": 3182,
+      "intent": "edit",
+      "words": 3,
+      "audio_fetch_ms": 4799,
+      "reply_start_ms": 8218
+    },
+    {
+      "turn_id": "b729342b160e4741a6741ef7b535b948",
+      "interruption_ms": 252,
+      "speech_end_s": 105.9,
+      "processing_ms": 1426,
+      "intent": "edit",
+      "words": 3,
+      "audio_fetch_ms": 1851,
+      "reply_start_ms": 3434,
+      "playback_completed_ms": 2734
+    },
+    {
+      "turn_id": "f1f91fe7365f4f769867de1ad7b8f408",
+      "speech_end_s": 120,
+      "processing_ms": 4,
+      "intent": "edit",
+      "words": 5
+    },
+    {
+      "turn_id": "d6f59da4e2d247f4ab946381a6e43cff",
+      "speech_end_s": 123.2,
+      "processing_ms": 5,
+      "intent": "edit",
+      "words": 1,
+      "audio_fetch_ms": 7,
+      "reply_start_ms": 449
+    },
+    {
+      "turn_id": "b986ab6d715147f2a2f539afa1316c3c",
+      "interruption_ms": 237,
+      "speech_end_s": 128,
+      "processing_ms": 0,
+      "intent": "switch",
+      "words": 6,
+      "audio_fetch_ms": 1102,
+      "reply_start_ms": 1326,
+      "playback_completed_ms": 2154
+    },
+    {
+      "turn_id": "8981f24d49a24206b3cc68f9d42136a7",
+      "speech_end_s": 136.9,
+      "processing_ms": 1185,
+      "intent": "decline",
+      "words": 6,
+      "audio_fetch_ms": 2317,
+      "reply_start_ms": 3813,
+      "playback_completed_ms": 2013
+    }
+  ],
+  "checkout_events": [],
+  "order_ref": null
+}
