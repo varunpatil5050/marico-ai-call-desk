@@ -50,7 +50,7 @@ MARATHI_YES = r"(?:हो|होय|बरोबर)"
 MARATHI_NO = r"(?:नाही|नको|नकोय)"
 MARATHI_ORDER_CONFIRMATION = re.compile(
     rf"(?:{MARATHI_YES} )*(?:(?:ही|ती|माझी|आमची) )?"
-    r"(?:(?:ऑर्डर|आर्डर|order) (?:करा|नोंदवा|कन्फर्म करा|पक्की करा|पाठवा)|पाठवा)"
+    r"(?:(?:ऑर्डर|आर्डर|order) (?:करा|नोंदवा|(?:कन्फर्म|confirm) करा|पक्की करा|पाठवा)|पाठवा)"
 )
 MARATHI_STOCK_ACCEPT = re.compile(rf"(?:{MARATHI_YES} )*(?:(?:ते|तो|ती|तेवढे|तेवढंच) )?(?:द्या|पाठवा|टाका|चालेल)")
 
@@ -116,6 +116,47 @@ FINISHED_SHOPPING = re.compile(
     r"|एवढंच|आणखी काही नको"
     r"|அவ்வளவுதான்|அவ்வளவு தான்|வேறு எதுவும் வேண்டாம்)"
     r"(?: (?:जी|ji))?(?: (?:thanks(?: a lot)?|thank you|धन्यवाद|शुक्रिया|நன்றி))?"
+)
+# Replies that end the order while the agent still waits on an item choice (which pack, how many).
+# They mean "drop that item and read back what is already ordered", in every supported language.
+_FILLER = (r"(?:अ|अं|उम|um+|uh+|hmm+|no|nope|ok(?:ay)?|अरे|ठीक है|ठीक आहे|नहीं|नही|ना|नाही|नको|बस|बस्स"
+           r"|இல்லை|வேண்டாம்|સારું|ના|సరే|లేదు|ಸರಿ|ಇಲ್ಲ|ঠিক আছে|না)")
+_POLITE = r"(?:please|plz|प्लीज|धन्यवाद|thanks|thank you|मला|जी|ji)"
+END_ORDER = re.compile(
+    rf"(?:{_FILLER} )*(?:"
+    # English
+    r"enough(?: for (?:today|now))?|(?:that(?:'s| is)|it(?:'s| is)) enough(?: for (?:today|now))?|nothing(?: else)?|none"
+    r"|none of (?:these|them|those)|i (?:don't|do not|dont) (?:want|need) (?:any of )?(?:these|them|those|this|it|that)"
+    r"|(?:please )?(?:confirm|place|finali[sz]e|book|close) (?:the |my |this )?order|(?:the )?order (?:is )?(?:done|complete)"
+    r"|(?:please )?(?:generate|make|send|give me|prepare) (?:the |my )?bill|bill(?: please)?|that(?:'s| is) it"
+    # Hindi
+    r"|बस इतना(?: ही)?|आज के लिए (?:इतना(?: ही)?|बस)(?: काफी है)?|कुछ (?:भी )?नहीं(?: चाहिए)?|इनमें से कुछ (?:भी )?नहीं(?: चाहिए)?"
+    r"|(?:ऑर्डर|आर्डर|order) (?:कन्फर्म|कंफर्म|confirm|पक्का|फाइनल|final) (?:कर दो|करो|कीजिए|कीजिये|करें|करा)"
+    r"|(?:बिल|bill) (?:बना दो|बनाओ|बनाइए|बनाइये|भेज दो|दे दो|(?:generate|जनरेट) (?:कर दो|करो|कीजिए|करा))"
+    # Marathi
+    r"|एवढंच|एवढेच|पुरे(?: झाले)?|आजसाठी (?:एवढंच|एवढेच|पुरे|बस्स?)|काहीच (?:नाही|नको)(?: (?:पाहिजे|हवं|हवे))?"
+    r"|(?:यातलं|यातील|यातला|यातली|यापैकी) काहीच (?:नाही|नको)(?: (?:पाहिजे|हवं|हवे))?"
+    r"|(?:(?:माझी|ही|आमची) )?(?:ऑर्डर|आर्डर|order) (?:झाली|झाला|पूर्ण झाली)(?: आहे)?"
+    r"|(?:बिल|bill) (?:बनवा|काढा|द्या|करा|(?:generate|जनरेट) करा)|बिल्या"
+    # Tamil
+    r"|போதும்|இன்னைக்கு போதும்|இன்றைக்கு போதும்|எதுவும் வேண்டாம்|இதில் எதுவும் வேண்டாம்"
+    r"|பில் (?:போடுங்க(?:ள்)?|அனுப்புங்க(?:ள்)?)"
+    # Gujarati
+    r"|બસ|આજે આટલું બસ|કંઈ નહીં(?: જોઈએ)?|આમાંથી કંઈ નહીં(?: જોઈએ)?|ઓર્ડર કન્ફર્મ કરો|બિલ (?:બનાવો|મોકલો)"
+    # Telugu
+    r"|చాలు|ఈరోజుకి చాలు|ఏమీ వద్దు|ఇందులో ఏమీ వద్దు|ఆర్డర్ కన్ఫర్మ్ చేయండి|బిల్ (?:చేయండి|పంపండి|ఇవ్వండి)"
+    # Kannada
+    r"|ಸಾಕು|ಇವತ್ತಿಗೆ ಸಾಕು|ಏನೂ ಬೇಡ|ಇದರಲ್ಲಿ ಏನೂ ಬೇಡ|ಆರ್ಡರ್ ಕನ್ಫರ್ಮ್ ಮಾಡಿ|ಬಿಲ್ (?:ಮಾಡಿ|ಕಳುಹಿಸಿ|ಕೊಡಿ)"
+    # Bengali
+    r"|যথেষ্ট|আজকের জন্য এটুকুই|কিছু না|কিছুই না|এর মধ্যে কিছুই (?:লাগবে না|চাই না)|অর্ডার কনফার্ম করুন"
+    r"|বিল (?:করুন|পাঠান|দিন)"
+    rf")(?: {_POLITE})*"
+)
+# A spoken preface such as "do one thing": the retailer is about to give an instruction.
+PREFACE = re.compile(
+    r"(?:(?:अच्छा|ठीक है|ठीक आहे|हां|हो|ok(?:ay)?|अरे) )?"
+    r"(?:एक काम (?:करा|करो|कीजिए|कीजिये|करिए)|ek kaam (?:karo|kijiye|kara)|(?:do )?one thing|listen|सुनिए|सुनो|ऐका"
+    r"|ஒன்னு பண்ணுங்க|ஒரு வேலை செய்யுங்க|એક કામ કરો|ఒక పని చేయండి|ಒಂದು ಕೆಲಸ ಮಾಡಿ|একটা কাজ করুন)"
 )
 POLITE_DECLINE = re.compile(
     r"(?:no (?:thanks(?: a lot)?|thank you)|(?:जी )?(?:नहीं|नही|ना) "
@@ -253,8 +294,9 @@ COUNT_ONLY = re.compile(
 FROM_TO_QUANTITY = re.compile(
     rf"\b(?:change|correct|update|set|revise|replace)\b.*?(?P<old>{QUANTITY_RE.pattern})"
     rf"(?: {COUNT_UNIT})? (?:to|with) (?P<new>{QUANTITY_RE.pattern})"
-    rf"|(?P<previous>{QUANTITY_RE.pattern})(?: {COUNT_UNIT})? (?:वरून|बदलून|काढून) "
-    rf"(?P<requested>{QUANTITY_RE.pattern})(?: {COUNT_UNIT})? (?:करा|टाका|द्या|पाठवा)"
+    rf"|(?P<previous>{QUANTITY_RE.pattern})(?: {COUNT_UNIT})?(?: |-| ?-?(?=च्या))(?:वरून|बदलून|काढून|च्या जागी|च्याऐवजी|ऐवजी"
+    r"|की जगह|के बदले) "
+    rf"(?P<requested>{QUANTITY_RE.pattern})(?: {COUNT_UNIT})? (?:करा|टाका|द्या|पाठवा|कर दो|करो|कीजिए|कीजिये|दे दो|दीजिए|भेज दो)"
 )
 NEGATED_COUNT = re.compile(rf"^(?:{COUNT_UNIT} )?(?:नाही|नको|नहीं|नही|{regional.NEGATED_COUNTS})(?: |$)")
 PER_BOX = re.compile(r"(.+?) (?:per (?:box|carton)|in each (?:box|carton)|each)")
@@ -289,6 +331,24 @@ def finished_shopping(text):
 
 def politely_declines(text):
     return "?" not in normalize(text) and bool(POLITE_DECLINE.fullmatch(acknowledgement(text)))
+
+
+def ends_order(text):
+    """True when the reply ends the order: finished, a request for the bill, or "confirm the order"."""
+    value = normalize(text)
+    if any(mark in value for mark in ("?", "？")):
+        return False
+    phrase = acknowledgement(value)
+    return bool(finished_shopping(value) or politely_declines(value) or END_ORDER.fullmatch(phrase)
+                or any(pattern.fullmatch(phrase) for pattern in (
+                    ORDER_CONFIRMATION, TAMIL_ORDER_CONFIRMATION, MARATHI_ORDER_CONFIRMATION, regional.CONFIRM_ORDER))
+                or ORDER_DONE_CONFIRMATION.fullmatch(phrase))
+
+
+def preface_only(text):
+    """True for a spoken preface such as "do one thing" with no instruction yet."""
+    value = normalize(text)
+    return "?" not in value and bool(PREFACE.fullmatch(acknowledgement(value)))
 
 
 def contains_number(text, quantity):
@@ -557,7 +617,7 @@ def quantity_replacement(text):
     wording = acknowledgement(re.sub(r"\bp\d{3}\b", " ", PACK_RE.sub(" ", wording)))
     if INVALID_COUNT.search(wording):
         return None
-    wording = re.sub(r"^(?:(?:जी|ठीक है) )?एक काम (?:कीजिए|कीजिये) ", "", wording)
+    wording = re.sub(r"^(?:(?:जी|ठीक है|ठीक आहे|हो) )?एक काम (?:कीजिए|कीजिये|करा|करो) ", "", wording)
     if change := FROM_TO_QUANTITY.search(wording):
         old = change["old"] or change["previous"]
         new = change["new"] or change["requested"]
@@ -634,8 +694,18 @@ def stock_pack_candidates(text, products, stock_scope):
             if (match := PACK_RE.fullmatch(products[sku]["pack"].casefold())) and pack_key(*match.groups()) == size]
 
 
+def mismatched_brand(text, named):
+    """True when the words name a brand that none of the matched products carries, e.g. "Parachute Oats"."""
+    value = speech_text(text)
+    spoken = {brand for brand in ("parachute", "saffola", "livon", "set wet", "nihar") if re.search(rf"\b{brand}\b", value)}
+    return bool(spoken) and not any(product["brand"].casefold() in spoken for product in named)
+
+
 def replacement_candidates(text, products, cart, previous):
     named = catalog_candidates(text, products)
+    if named and mismatched_brand(text, named) and not any(product["id"] in cart for product in named):
+        # A garbled product name next to a count correction: correct the cart line with the old count.
+        return [products[sku] for sku, quantity in cart.items() if quantity == previous]
     if len(named) == 1:
         return named
     if named:

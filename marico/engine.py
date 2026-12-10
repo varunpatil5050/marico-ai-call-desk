@@ -13,8 +13,9 @@ from .interpret import (
     BOX_RE, INQUIRY_INTENTS, OFFER_KINDS, PACK_RE, QUANTITY_CORRECTION, STOCK_LIST_INTENTS, STOCK_OFFER_KINDS,
     SUGGESTION_KINDS, LineIntent, Turn, accepts_stock_offer, accepts_suggestion, acknowledgement,
     call_question, callback_days, callback_preference, carton_quantity,
-    catalog_candidates, conflicting_product, contains_number, explicit_control, finished_shopping, is_affirmative, is_negative,
-    is_order_confirmation, normalize, pack_key, politely_declines, quantity_replacement, removal_requested, replacement_candidates,
+    catalog_candidates, conflicting_product, contains_number, ends_order, explicit_control, finished_shopping, is_affirmative,
+    is_negative,
+    is_order_confirmation, normalize, pack_key, politely_declines, preface_only, quantity_replacement, removal_requested, replacement_candidates,
     shelf_report, speech_text, stock_pack_candidates,
 )
 from .marathi import MARATHI_COPY
@@ -28,6 +29,11 @@ CALLBACK_OPERATING_HOURS = (time(10), time(19))
 RING_TIMEOUT_SECONDS = 45
 QUOTE_LIFETIME_SECONDS = 120
 STOCK_PAGE_SIZE = 3
+# Open questions about an item the retailer is still adding. Ending the order drops that item.
+CHOICE_KINDS = {"quantity", "catalog_pack", "pack_choices", "carton", "product_conflict", "unresolved"}
+CONTROL_INTENTS = {"opt_out", "wrong_person", "callback", "complaint", "human", "insight", "switch"}
+# The same open item question is asked at most this many times again before the item is dropped.
+MAX_CHOICE_REPEATS = 2
 COPY = {
     "greeting": ("Hello, this is Marico’s AI sales assistant. Am I speaking with {name}?",
                  "नमस्ते, मैं Marico का AI sales assistant हूँ। क्या {name} से बात हो रही है?",
@@ -112,6 +118,7 @@ COPY = {
                   "मैं Marico का AI असिस्टेंट हूँ। चाहें तो सेल्स प्रतिनिधि से आपसे बात करने को कह सकता हूँ।",
                   "நான் Marico நிறுவனத்தின் தானியங்கி உதவியாளர். விற்பனைப் பிரதிநிதி உங்களைத் தொடர்புகொள்ளக் கோரலாம்."),
     "wait": ("Sure, take your time.", "जी, आराम से देख लीजिए।", "சரி, நிதானமாகப் பாருங்கள்."),
+    "go_ahead": ("Sure, go ahead.", "जी, बताइए।", "சரி, சொல்லுங்கள்."),
     "boxes": ("How many individual units are in each box? You can also give me the total number of pieces.",
               "एक बॉक्स में कितने पीस हैं? आप कुल पीस भी बता सकते हैं।",
               "ஒரு பெட்டியில் எத்தனை பீஸ்? மொத்த எண்ணிக்கையையும் சொல்லலாம்."),
@@ -313,6 +320,8 @@ class Call:
     shown_stock: set[str] = field(default_factory=set)
     stock_browsing: bool = False
     stock_scope: tuple[str, ...] = ()
+    guarded_choice: dict | None = None
+    choice_repeats: int = 0
 
 
 class Engine:
@@ -1267,178 +1276,233 @@ class Engine:
         with call.lock:
             if self.replayed_turn(call, turn_id, text) or call.status != "active":
                 return
-            if len(call.seen_turns) >= 150:
-                self.hangup(call, "turn_limit")
+            replies = len(call.messages)
+            self._turn(call, text, turn, turn_id, completed_offer_id, playing_offer_id=playing_offer_id)
+            self._guard_choice_loop(call, replies)
+
+    def _guard_choice_loop(self, call, replies):
+        """Stop asking the same item question forever: drop the item after repeated unanswered asks."""
+        pending = call.pending
+        if call.status != "active" or not pending or pending["kind"] not in CHOICE_KINDS:
+            call.guarded_choice, call.choice_repeats = None, 0
+            return
+        agent = call.messages[-1] if len(call.messages) > replies and call.messages[-1]["role"] == "agent" else None
+        if agent is None or agent["text"] == self._phrase(call, "go_ahead"):
+            return
+        if pending != call.guarded_choice:
+            call.guarded_choice, call.choice_repeats = dict(pending), 0
+            return
+        call.choice_repeats += 1
+        if call.choice_repeats <= MAX_CHOICE_REPEATS:
+            return
+        call.messages.pop()
+        call.active_reply = None
+        call.guarded_choice, call.choice_repeats = None, 0
+        self._trace(call, "CHOICE_LOOP_STOPPED", f"Asked {MAX_CHOICE_REPEATS + 1} times · {pending['kind']} dropped.")
+        if call.cart:
+            self._review(call, finished=True)
+        else:
+            self._special(call, Turn(intent="human"), "The retailer could not choose an item after repeated questions.")
+
+    def _turn(self, call, text, turn: Turn, turn_id, completed_offer_id=None, *, playing_offer_id=None):
+        if len(call.seen_turns) >= 150:
+            self.hangup(call, "turn_limit")
+            return
+        call.seen_turns[turn_id] = text
+        previous_reply = call.messages[-1]["text"] if call.messages and call.messages[-1]["role"] == "agent" else ""
+        review_existing = (call.phase == "shop" and bool(call.cart)
+                           and previous_reply == self._phrase(call, "review_existing") and is_affirmative(text))
+        if review_existing:
+            turn = turn.model_copy(update={"intent": "review"})
+        if call.phase in {"availability", "shop", "review"} and turn.intent in STOCK_LIST_INTENTS:
+            if catalog_candidates(text, self.data.products, match_pack=False):
+                turn = turn.model_copy(update={"intent": "stock"})
+        if (call.phase == "shop" and turn.intent == "decline" and call.cart and not call.pending
+                and previous_reply.endswith(self._phrase(call, "anything_else"))
+                and (is_negative(text) or acknowledgement(text) in {"no thanks", "no thank you"})):
+            turn = turn.model_copy(update={"intent": "review"})
+        if turn.intent == "reject" and call.offer and call.offer["played"] and is_negative(text):
+            turn = turn.model_copy(update={"intent": "decline"})
+        call.messages.append({"role": "retailer", "text": text, "language": call.language})
+        if turn._source:
+            source = turn._model or turn._source
+            self._trace(call, "VOICE_INTENT", f"{source} · {turn.intent}")
+        if turn.intent == "fragment":
+            return
+        if call.phase in {"shop", "review"} and turn.intent not in CONTROL_INTENTS and preface_only(text):
+            # "Do one thing": the retailer is about to change something. Invite it and keep the cart.
+            self._invalidate(call)
+            self._speak(call, "go_ahead")
+            return
+        if (call.phase in {"shop", "review"} and call.pending and call.pending["kind"] in CHOICE_KINDS
+                and turn.intent not in CONTROL_INTENTS
+                and (ends_order(text) or is_negative(text)
+                     or turn.intent in {"decline", "confirm"} and not turn.lines)):
+            # Declining, finishing or asking to confirm while an item question is open drops that item.
+            self._trace(call, "CHOICE_DROPPED", f"{call.pending['kind']} · the retailer ended the order.")
+            self._review(call, finished=True)
+            return
+        if (call.phase == "review" and call.offer and not call.pending and turn.intent not in CONTROL_INTENTS | {"confirm"}
+                and not turn.lines and ends_order(text) and not (is_negative(text) or politely_declines(text))):
+            # At the read-back, "confirm the order" is consent and "that's all" or "make the bill" asks again.
+            if is_order_confirmation(text, allow_order_done=True):
+                turn = turn.model_copy(update={"intent": "confirm"})
+            else:
+                self._speak(call, "confirm_again")
                 return
-            call.seen_turns[turn_id] = text
-            previous_reply = call.messages[-1]["text"] if call.messages and call.messages[-1]["role"] == "agent" else ""
-            review_existing = (call.phase == "shop" and bool(call.cart)
-                               and previous_reply == self._phrase(call, "review_existing") and is_affirmative(text))
-            if review_existing:
-                turn = turn.model_copy(update={"intent": "review"})
-            if call.phase in {"availability", "shop", "review"} and turn.intent in STOCK_LIST_INTENTS:
-                if catalog_candidates(text, self.data.products, match_pack=False):
-                    turn = turn.model_copy(update={"intent": "stock"})
-            if (call.phase == "shop" and turn.intent == "decline" and call.cart and not call.pending
-                    and previous_reply.endswith(self._phrase(call, "anything_else"))
-                    and (is_negative(text) or acknowledgement(text) in {"no thanks", "no thank you"})):
-                turn = turn.model_copy(update={"intent": "review"})
-            if turn.intent == "reject" and call.offer and call.offer["played"] and is_negative(text):
-                turn = turn.model_copy(update={"intent": "decline"})
-            call.messages.append({"role": "retailer", "text": text, "language": call.language})
-            if turn._source:
-                source = turn._model or turn._source
-                self._trace(call, "VOICE_INTENT", f"{source} · {turn.intent}")
-            if turn.intent == "fragment":
-                return
-            if turn.intent not in {"repeat", "wait", "switch"}:
-                call.stock_browsing = turn.intent in STOCK_LIST_INTENTS | {"stock"}
-            if self._special(call, turn, text):
-                return
-            if turn.language and turn.language != call.language:
-                self._invalidate(call)
-                call.language = turn.language
-                self._trace(call, "LANGUAGE_SWITCH", turn.language)
-            if turn.intent in {"answer", "wait", "repeat"}:
-                if turn.intent == "repeat":
-                    if call.phase == "review":
-                        self._review(call)
-                    else:
-                        previous = next((msg["text"] for msg in reversed(call.messages) if msg["role"] == "agent"), None)
-                        if previous:
-                            self._say(call, previous)
+        if (call.phase == "shop" and call.cart and not call.pending and not call.offer and not call.remaining_edits
+                and turn.intent not in CONTROL_INTENTS and not turn.lines and ends_order(text)):
+            # "That's all", "make the bill", "confirm the order": read back the cart instead of asking again.
+            self._review(call, finished=True)
+            return
+        if turn.intent not in {"repeat", "wait", "switch"}:
+            call.stock_browsing = turn.intent in STOCK_LIST_INTENTS | {"stock"}
+        if self._special(call, turn, text):
+            return
+        if turn.language and turn.language != call.language:
+            self._invalidate(call)
+            call.language = turn.language
+            self._trace(call, "LANGUAGE_SWITCH", turn.language)
+        if turn.intent in {"answer", "wait", "repeat"}:
+            if turn.intent == "repeat":
+                if call.phase == "review":
+                    self._review(call)
                 else:
-                    self._invalidate(call)
-                    fallback = (call_question(text) or "purpose") if turn.intent == "answer" else "wait"
-                    self._converse(call, turn, fallback)
-                return
-            if call.phase == "identity":
-                if turn.intent == "identity_yes":
-                    call.phase = "availability"
-                    self._trace(call, "IDENTITY_VERIFIED", call.retailer["id"])
-                    self._speak(call, "available")
-                elif turn.intent == "switch":
-                    self._speak(call, "identity_retry", name=call.retailer["name"])
-                elif call.identity_retries < 2:
-                    call.identity_retries += 1
-                    self._trace(call, "IDENTITY_RETRY", "Retailer identity was unclear.")
-                    self._speak(call, "identity_retry", name=call.retailer["name"])
-                else:
-                    self.hangup(call, "identity_unconfirmed")
-                    self._speak(call, "identity_close")
-                return
-            if call.phase == "availability":
-                starts_shopping = (
-                    turn.intent in INQUIRY_INTENTS | STOCK_LIST_INTENTS | {"recommend"}
-                    or turn._model and turn.intent == "edit"
-                    or turn.intent == "edit" and turn._source == "local" and bool(turn.lines)
-                )
-                if not starts_shopping and turn.intent != "available":
-                    if turn.intent == "switch":
-                        self._speak(call, "available")
-                    elif not call.availability_retries:
-                        call.availability_retries += 1
-                        self._trace(call, "AVAILABILITY_RETRY", "Retailer availability was unclear.")
-                        self._converse(call, turn, "availability_retry")
-                    else:
-                        self.hangup(call, "availability_unconfirmed")
-                        self._speak(call, "availability_close")
-                    return
-                call.phase = "shop"
-                self._trace(call, "AVAILABILITY_CONFIRMED", "Retailer agreed to talk now.")
-                if not starts_shopping:
-                    self._speak(call, "open")
-                    return
-            if (call.pending and call.pending["kind"] in SUGGESTION_KINDS
-                    and turn.intent in {"edit", "cart_summary", "switch"}):
-                call.pending = None
-            if turn.intent == "acknowledge":
-                if call.pending:
-                    self._repair(call, turn, text)
-                else:
-                    self._speak(call, "anything_else" if call.cart else "open")
-            elif turn.intent == "confirm":
-                offer = call.offer
-                current_offer = (offer and offer["revision"] == call.revision and not call.pending
-                                 and not call.remaining_edits)
-                if not current_offer or not offer["played"] or offer["id"] != completed_offer_id:
-                    self._trace(call, "CONFIRMATION_BLOCK", "No eligible completed read-back for this turn.")
-                    if current_offer and not offer["played"] and offer["id"] == playing_offer_id:
-                        return
-                    if (current_offer and offer["played"] and completed_offer_id is None
-                            and offer["expires_at"] > monotonic()):
-                        self._speak(call, "confirm_again")
-                    else:
-                        self._review(call)
-                    return
-                if not is_order_confirmation(text, allow_order_done=True):
-                    self._trace(call, "CONFIRMATION_BLOCK", "The reply did not clearly authorize this order.")
-                    self._speak(call, "confirm_again")
-                    return
-                try:
-                    record = self.store.confirm(call.id, call.retailer, offer, self.data.products)
-                except RuleViolation as error:
-                    self._invalidate(call)
-                    self._trace(call, "CHECKOUT_REJECTED", str(error))
-                    if isinstance(error, (PriceChanged, QuoteExpired)):
-                        self._review(call)
-                    else:
-                        self._speak(call, "stock_changed")
-                    return
-                call.status = "confirmed"
-                call.order_id = record["external_order_ref"]
-                self._trace(call, "ORDER_CAPTURED", call.order_id)
-                self._speak(call, "confirmed", reference=call.order_id[-4:].upper())
-            elif turn.intent == "review":
-                self._review(call, finished=review_existing or finished_shopping(text) or politely_declines(text))
-            elif turn.intent == "cart_summary":
-                self._invalidate(call)
-                self._cart_summary(call)
-            elif turn.intent in STOCK_LIST_INTENTS:
-                self._stock_overview(call, more=turn.intent == "stock_more")
-            elif turn.intent in INQUIRY_INTENTS:
-                self._product_question(call, turn, text)
-            elif turn.intent == "offer_details" and call.pending and call.pending["kind"] in OFFER_KINDS:
-                product = self.data.products[call.pending["sku"]]
-                self._speak(call, "offered_item", item=f"{product['name']} {product['pack']}")
-            elif turn.intent == "discount":
-                self._invalidate(call)
-                self._speak(call, "discount")
-            elif turn.intent == "recommend":
-                call.clarification_attempts = 0
-                self._recommend(call)
-            elif turn.intent == "shelf_stock":
-                self._shelf_stock(call, text)
-            elif turn.intent == "upsell":
-                self._request_upsell(call, text)
-            elif turn.intent == "accept_suggestion":
-                self._accept_suggestion(call, text)
-            elif turn.intent == "reject" or re.search(r"(?:skip item|इसे छोड़ो)", normalize(text)):
-                self._invalidate(call)
-                call.clarification_attempts = 0
-                declined_suggestion = call.pending and call.pending["kind"] in SUGGESTION_KINDS
-                declined_stock = call.pending and call.pending["kind"] in STOCK_OFFER_KINDS
-                call.pending = None
-                if declined_suggestion:
-                    self._trace(call, "SUGGESTION_DECLINED", "Existing cart retained.")
-                if declined_stock:
-                    self._trace(call, "STOCK_OFFER_DECLINED", "The retailer kept the existing draft.")
-                if call.remaining_edits:
-                    self._edit_cart(call, Turn(), text)
-                else:
-                    self._speak(call, "anything_else" if declined_suggestion else "left")
-            elif turn.intent == "switch":
-                if call.pending:
-                    self._pending_question(call, turn)
-                else:
-                    self._speak(call, "switch_continue" if call.cart or call.focus else "switch")
-            elif turn.intent == "edit" and turn.lines:
-                self._edit_cart(call, turn, text)
-                if not call.pending and not call.remaining_edits:
-                    call.stock_scope = ()
+                    previous = next((msg["text"] for msg in reversed(call.messages) if msg["role"] == "agent"), None)
+                    if previous:
+                        self._say(call, previous)
             else:
                 self._invalidate(call)
+                fallback = (call_question(text) or "purpose") if turn.intent == "answer" else "wait"
+                self._converse(call, turn, fallback)
+            return
+        if call.phase == "identity":
+            if turn.intent == "identity_yes":
+                call.phase = "availability"
+                self._trace(call, "IDENTITY_VERIFIED", call.retailer["id"])
+                self._speak(call, "available")
+            elif turn.intent == "switch":
+                self._speak(call, "identity_retry", name=call.retailer["name"])
+            elif call.identity_retries < 2:
+                call.identity_retries += 1
+                self._trace(call, "IDENTITY_RETRY", "Retailer identity was unclear.")
+                self._speak(call, "identity_retry", name=call.retailer["name"])
+            else:
+                self.hangup(call, "identity_unconfirmed")
+                self._speak(call, "identity_close")
+            return
+        if call.phase == "availability":
+            starts_shopping = (
+                turn.intent in INQUIRY_INTENTS | STOCK_LIST_INTENTS | {"recommend"}
+                or turn._model and turn.intent == "edit"
+                or turn.intent == "edit" and turn._source == "local" and bool(turn.lines)
+            )
+            if not starts_shopping and turn.intent != "available":
+                if turn.intent == "switch":
+                    self._speak(call, "available")
+                elif not call.availability_retries:
+                    call.availability_retries += 1
+                    self._trace(call, "AVAILABILITY_RETRY", "Retailer availability was unclear.")
+                    self._converse(call, turn, "availability_retry")
+                else:
+                    self.hangup(call, "availability_unconfirmed")
+                    self._speak(call, "availability_close")
+                return
+            call.phase = "shop"
+            self._trace(call, "AVAILABILITY_CONFIRMED", "Retailer agreed to talk now.")
+            if not starts_shopping:
+                self._speak(call, "open")
+                return
+        if (call.pending and call.pending["kind"] in SUGGESTION_KINDS
+                and turn.intent in {"edit", "cart_summary", "switch"}):
+            call.pending = None
+        if turn.intent == "acknowledge":
+            if call.pending:
                 self._repair(call, turn, text)
+            else:
+                self._speak(call, "anything_else" if call.cart else "open")
+        elif turn.intent == "confirm":
+            offer = call.offer
+            current_offer = (offer and offer["revision"] == call.revision and not call.pending
+                             and not call.remaining_edits)
+            if not current_offer or not offer["played"] or offer["id"] != completed_offer_id:
+                self._trace(call, "CONFIRMATION_BLOCK", "No eligible completed read-back for this turn.")
+                if current_offer and not offer["played"] and offer["id"] == playing_offer_id:
+                    return
+                if (current_offer and offer["played"] and completed_offer_id is None
+                        and offer["expires_at"] > monotonic()):
+                    self._speak(call, "confirm_again")
+                else:
+                    self._review(call)
+                return
+            if not is_order_confirmation(text, allow_order_done=True):
+                self._trace(call, "CONFIRMATION_BLOCK", "The reply did not clearly authorize this order.")
+                self._speak(call, "confirm_again")
+                return
+            try:
+                record = self.store.confirm(call.id, call.retailer, offer, self.data.products)
+            except RuleViolation as error:
+                self._invalidate(call)
+                self._trace(call, "CHECKOUT_REJECTED", str(error))
+                if isinstance(error, (PriceChanged, QuoteExpired)):
+                    self._review(call)
+                else:
+                    self._speak(call, "stock_changed")
+                return
+            call.status = "confirmed"
+            call.order_id = record["external_order_ref"]
+            self._trace(call, "ORDER_CAPTURED", call.order_id)
+            self._speak(call, "confirmed", reference=call.order_id[-4:].upper())
+        elif turn.intent == "review":
+            self._review(call, finished=review_existing or finished_shopping(text) or politely_declines(text))
+        elif turn.intent == "cart_summary":
+            self._invalidate(call)
+            self._cart_summary(call)
+        elif turn.intent in STOCK_LIST_INTENTS:
+            self._stock_overview(call, more=turn.intent == "stock_more")
+        elif turn.intent in INQUIRY_INTENTS:
+            self._product_question(call, turn, text)
+        elif turn.intent == "offer_details" and call.pending and call.pending["kind"] in OFFER_KINDS:
+            product = self.data.products[call.pending["sku"]]
+            self._speak(call, "offered_item", item=f"{product['name']} {product['pack']}")
+        elif turn.intent == "discount":
+            self._invalidate(call)
+            self._speak(call, "discount")
+        elif turn.intent == "recommend":
+            call.clarification_attempts = 0
+            self._recommend(call)
+        elif turn.intent == "shelf_stock":
+            self._shelf_stock(call, text)
+        elif turn.intent == "upsell":
+            self._request_upsell(call, text)
+        elif turn.intent == "accept_suggestion":
+            self._accept_suggestion(call, text)
+        elif turn.intent == "reject" or re.search(r"(?:skip item|इसे छोड़ो)", normalize(text)):
+            self._invalidate(call)
+            call.clarification_attempts = 0
+            declined_suggestion = call.pending and call.pending["kind"] in SUGGESTION_KINDS
+            declined_stock = call.pending and call.pending["kind"] in STOCK_OFFER_KINDS
+            call.pending = None
+            if declined_suggestion:
+                self._trace(call, "SUGGESTION_DECLINED", "Existing cart retained.")
+            if declined_stock:
+                self._trace(call, "STOCK_OFFER_DECLINED", "The retailer kept the existing draft.")
+            if call.remaining_edits:
+                self._edit_cart(call, Turn(), text)
+            else:
+                self._speak(call, "anything_else" if declined_suggestion else "left")
+        elif turn.intent == "switch":
+            if call.pending:
+                self._pending_question(call, turn)
+            else:
+                self._speak(call, "switch_continue" if call.cart or call.focus else "switch")
+        elif turn.intent == "edit" and turn.lines:
+            self._edit_cart(call, turn, text)
+            if not call.pending and not call.remaining_edits:
+                call.stock_scope = ()
+        else:
+            self._invalidate(call)
+            self._repair(call, turn, text)
 
     def snapshot(self, call):
         with call.lock:
