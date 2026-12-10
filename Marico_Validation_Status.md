@@ -1,6 +1,6 @@
 # Marico prototype validation
 
-The latest prototype passes 72 Python tests, including eight distributor fault tests, and three JavaScript playback tests. All 26 scripted scenarios pass. Final microphone validation and the release latency targets remain open.
+The latest prototype passes 100 Python tests and five JavaScript playback tests. All 26 scripted scenarios pass. New Gujarati, Telugu, Kannada and Bengali tests use the assigned workbook retailers and verify localized stock and price queries, cart revision, explicit consent and simulated distributor acknowledgement. The archived microphone traces below are from earlier builds. Final microphone validation and the release latency targets remain open.
 
 ## Transcript replay
 
