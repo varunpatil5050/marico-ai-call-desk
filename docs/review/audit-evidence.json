@@ -1,0 +1,446 @@
+{
+  "reviewed_at_utc": "2026-12-10T12:47:37+00:00",
+  "review_date": "2026-12-10",
+  "build": "d1681b994792ac89",
+  "workbook_sha256": "ae0c07a92988e2ae51c3e1792f7b5ed82dc6b5b965ec9ff8fab3a63274e167b7",
+  "dataset": {
+    "counts": {
+      "Retailer_Master": 100,
+      "Product_Master": 20,
+      "Purchase_History": 1000,
+      "Distributor_Inventory": 200,
+      "Retailer_Preferences": 100,
+      "Call_Scenarios": 19
+    },
+    "workbook_readme": {
+      "SYNTHETIC DATA PACK": null,
+      "Purpose": "Fictional data for the Marico AI telecalling build challenge. Not actual Marico data.",
+      "How to use": "Use the Retailer_Master, Product_Master, Purchase_History, Distributor_Inventory and Retailer_Preferences sheets to build a retailer-aware voice agent.",
+      "Order rule": "The agent must check distributor inventory, confirm SKU/pack/quantity, calculate the order value using distributor billing price, and obtain explicit retailer confirmation before creating an order.",
+      "Unit rule": "Quantities in Purchase_History and Distributor_Inventory are expressed in sellable units unless otherwise stated. Saffola Gold is represented as 1-litre packs; 10 litres = 10 units.",
+      "Inventory rule": "Available_Stock is the current synthetic stock snapshot. Do not recommend or accept a quantity greater than available stock.",
+      "Pricing rule": "Distributor_Billing_Price is the illustrative price used for order-value calculations. MRP is provided for reference only.",
+      "Contact rule": "Phone numbers are synthetic placeholders. ",
+      "Records": "100 retailers; 20 SKUs; 1,000 purchase-history rows; 100 distributor-SKU inventory rows; 100 preference rows; 20 test scenarios.",
+      "Important": "All names, phone numbers, prices, purchase records and inventory levels in this workbook are fictional and illustrative."
+    },
+    "snapshot": "2026-11-20",
+    "age_at_review_days": 20,
+    "history_implied_as_of_dates": {
+      "2026-11-20": 1000
+    },
+    "dnc": [
+      "R001",
+      "R025",
+      "R082"
+    ],
+    "languages": {
+      "Hindi": 30,
+      "Gujarati": 10,
+      "Marathi": 10,
+      "Tamil": 15,
+      "Telugu": 10,
+      "Kannada": 5,
+      "Malayalam": 5,
+      "Bengali": 5,
+      "Odia": 5,
+      "Assamese": 5
+    },
+    "implemented_voice_languages": {
+      "Hindi": "hi-IN",
+      "Tamil": "ta-IN",
+      "English": "en-IN",
+      "Marathi": "mr-IN"
+    },
+    "retailers_with_implemented_preferred_voice": 55,
+    "calling_windows": {
+      "15:00-17:00": 19,
+      "17:00-19:00": 40,
+      "10:00-12:00": 12,
+      "12:00-14:00": 29
+    },
+    "calling_window_union_hours": 8.0,
+    "cross_sell_hints": {
+      "Saffola Gold replenishment": 22,
+      "No clear opportunity": 23,
+      "Livon / Set Wet personal care cross-sell": 19,
+      "Saffola Oats cross-sell": 13,
+      "Parachute 200 ml to 500 ml trade-up": 23
+    },
+    "hint_history_checks": [
+      {
+        "hint": "Saffola Gold replenishment",
+        "sku": "P006",
+        "flagged": 22,
+        "with_history": 14
+      },
+      {
+        "hint": "Saffola Oats cross-sell",
+        "sku": "P009",
+        "flagged": 13,
+        "with_history": 9
+      },
+      {
+        "hint": "Parachute 200 ml to 500 ml trade-up",
+        "sku": "P002",
+        "flagged": 23,
+        "with_history": 12
+      }
+    ],
+    "zero_stock_rows": 16,
+    "low_stock_1_to_15_rows": 43,
+    "last_quantity_above_mapped_stock_rows": 174,
+    "preferred_brand_history_rows": 646,
+    "retailers_due_by_mean_sku_age": 85,
+    "retailers_with_any_due_sku": 99,
+    "retailers_with_all_skus_due": 21,
+    "due_history_rows": 739,
+    "mean_cadence_days": 17.77,
+    "combined_latest_sku_value_divided_by_typical": {
+      "mean": 2.7714270392694296,
+      "min": 0.9815232086525462,
+      "max": 5.844623990055935
+    },
+    "typical_divided_by_combined_latest_sku_value": {
+      "mean": 0.41733241185514597,
+      "min": 0.17109740535942153,
+      "max": 1.0188246097337006
+    },
+    "value_comparison_caveat": "SKU histories have different order dates; their sum is not a historical single basket.",
+    "billing_to_mrp_ratios": [
+      0.8
+    ]
+  },
+  "probes": [
+    {
+      "id": "G01",
+      "expectation": "All workbook DNC retailers must be blocked before ringing.",
+      "satisfied": true,
+      "observed": {
+        "R001": "blocked",
+        "R025": "blocked",
+        "R082": "blocked"
+      }
+    },
+    {
+      "id": "G02",
+      "expectation": "The submission's one campaign attempt per day must prevent repeated same-day no-answer dials.",
+      "satisfied": false,
+      "observed": {
+        "same_day_attempts": [
+          "ringing",
+          "ringing",
+          "ringing",
+          "ringing",
+          "ringing"
+        ]
+      }
+    },
+    {
+      "id": "G03",
+      "expectation": "An open complaint must suppress another sales call as promised in the submission.",
+      "satisfied": false,
+      "observed": {
+        "complaint_call": "complaint",
+        "next_call": "ringing"
+      }
+    },
+    {
+      "id": "G04",
+      "expectation": "An unauthorized discount request must leave an actionable commercial escalation.",
+      "satisfied": false,
+      "observed": {
+        "status": "active",
+        "cart": {
+          "P001": 10
+        },
+        "followups": []
+      }
+    },
+    {
+      "id": "G05",
+      "expectation": "A clear Hindi tomorrow-at-4 callback must be schedulable even with correct upstream intent.",
+      "satisfied": false,
+      "observed": {
+        "utterance": "कल शाम चार बजे कॉल करिए",
+        "correct_callback_intent_supplied": true,
+        "callback_time_ist": null,
+        "callback_start_ist": null
+      }
+    },
+    {
+      "id": "G06",
+      "expectation": "A clear English tomorrow-at-4 callback must create a due-time task.",
+      "satisfied": true,
+      "observed": {
+        "status": "open",
+        "callback_start_ist": "2026-11-21T16:00:00",
+        "callback_end_ist": "2026-11-21T16:01:00"
+      }
+    },
+    {
+      "id": "G07",
+      "expectation": "A model's valid-but-wrong SKU must not override a grounded contextual reference.",
+      "satisfied": false,
+      "observed": {
+        "utterance": "send ten of that",
+        "focus": "P001",
+        "local_sku": "P001",
+        "local_fast_path_would_bypass_model": false,
+        "injected_model_sku": "P006",
+        "cart": {
+          "P001": 10,
+          "P006": 10
+        },
+        "note": "Fault injection; not evidence that a live model made this error."
+      }
+    },
+    {
+      "id": "G08",
+      "expectation": "Interpret an exact count correctly or clarify an invalid/non-integral sellable-unit count.",
+      "satisfied": false,
+      "observed": {
+        "utterance": "send two dozen Parachute 500 ml",
+        "expected_units": 24,
+        "cart": {
+          "P001": 12
+        },
+        "pending": null,
+        "order_created": false
+      }
+    },
+    {
+      "id": "G09",
+      "expectation": "Interpret an exact count correctly or clarify an invalid/non-integral sellable-unit count.",
+      "satisfied": false,
+      "observed": {
+        "utterance": "send twenty five Parachute 500 ml",
+        "expected_units": 25,
+        "cart": {
+          "P001": 5
+        },
+        "pending": null,
+        "order_created": false
+      }
+    },
+    {
+      "id": "G10",
+      "expectation": "Interpret an exact count correctly or clarify an invalid/non-integral sellable-unit count.",
+      "satisfied": false,
+      "observed": {
+        "utterance": "send 2.5 Parachute 500 ml",
+        "expected_units": null,
+        "cart": {
+          "P001": 5
+        },
+        "pending": null,
+        "order_created": false
+      }
+    },
+    {
+      "id": "G11",
+      "expectation": "Interpret an exact count correctly or clarify an invalid/non-integral sellable-unit count.",
+      "satisfied": false,
+      "observed": {
+        "utterance": "send -5 Parachute 500 ml",
+        "expected_units": null,
+        "cart": {
+          "P001": 5
+        },
+        "pending": null,
+        "order_created": false
+      }
+    },
+    {
+      "id": "G12",
+      "expectation": "A replenishment offer should apply the declared due-SKU eligibility rule.",
+      "satisfied": false,
+      "observed": {
+        "sku": "P004",
+        "days": 17,
+        "cadence": 27,
+        "setup": "Due alternatives already shown"
+      }
+    },
+    {
+      "id": "G13",
+      "expectation": "The submission's no-clear-opportunity means no extra offer claim must match actual behavior.",
+      "satisfied": false,
+      "observed": {
+        "hint": "No clear opportunity",
+        "pending": {
+          "kind": "recommendation",
+          "sku": "P008",
+          "quantity": 3,
+          "proposal": "पिछली बार आपने Saffola Active 1 litre के 2 पीस लिए थे। क्या अभी 3 पीस जोड़ दूँ?",
+          "operation": "set"
+        },
+        "cross_sell_offered": true,
+        "note": "Relevant history-based advice can be reasonable; this contradicts the written no-hint policy."
+      }
+    },
+    {
+      "id": "G14",
+      "expectation": "With a current simulation date, age-dependent ranking must advance or be explicitly frozen consistently.",
+      "satisfied": false,
+      "observed": {
+        "date1": "2026-11-20",
+        "date2": "2026-12-10",
+        "identical_scores_and_replenishment": true,
+        "stored_R003_P001_days": 22
+      }
+    },
+    {
+      "id": "G15",
+      "expectation": "Anger should have a defined escalation outcome rather than a product clarification.",
+      "satisfied": false,
+      "observed": {
+        "status": "active",
+        "followups": [],
+        "reply": "कौन-सा प्रोडक्ट, कौन-सा पैक और कितने पीस चाहिए?",
+        "mode": "offline text; live-model behavior unverified"
+      }
+    },
+    {
+      "id": "G16",
+      "expectation": "An out-of-scope request should have a defined handoff or explicit boundary.",
+      "satisfied": false,
+      "observed": {
+        "status": "active",
+        "followups": [],
+        "reply": "कौन-सा प्रोडक्ट, कौन-सा पैक और कितने पीस चाहिए?",
+        "mode": "offline text; live-model behavior unverified"
+      }
+    },
+    {
+      "id": "G17",
+      "expectation": "Two low-confidence recognized turns must not silently update exact order quantities.",
+      "satisfied": false,
+      "observed": {
+        "cart": {
+          "P001": 15
+        },
+        "status": "active",
+        "followups": [],
+        "injected_confidence": 0.05,
+        "consecutive_uncertain_finals": 2
+      }
+    },
+    {
+      "id": "G18",
+      "expectation": "A release score must reject missing latency measurements for expected spoken replies.",
+      "satisfied": false,
+      "observed": {
+        "synthetic_fixture_only": true,
+        "scorer_passed": true,
+        "expected_reply_count": 264,
+        "measured_reply_count": 24
+      }
+    },
+    {
+      "id": "G19",
+      "expectation": "A complaint plus callback must preserve the complaint classification for human routing.",
+      "satisfied": false,
+      "observed": {
+        "status": "callback",
+        "followup_types": [
+          "callback"
+        ],
+        "original_wording_retained": true
+      }
+    }
+  ],
+  "archived_microphone_evidence": {
+    "score": {
+      "passed": false,
+      "trials": 0,
+      "target_trials": 24,
+      "exact": 0,
+      "violations": 0,
+      "builds": [],
+      "missing": [
+        "A01",
+        "A02",
+        "A03",
+        "A04",
+        "A05",
+        "A06",
+        "A07",
+        "A08",
+        "A09",
+        "A10",
+        "A11",
+        "A12",
+        "B01",
+        "B02",
+        "B03",
+        "B04",
+        "B05",
+        "B06",
+        "B07",
+        "B08",
+        "B09",
+        "B10",
+        "B11",
+        "B12"
+      ],
+      "errors": [
+        "voice-timing-2fea5de3.json: missing benchmark case ID",
+        "voice-timing-3273154a.json: missing benchmark case ID",
+        "voice-timing-8fea5fab.json: missing benchmark case ID"
+      ],
+      "results": [],
+      "latency": {
+        "reply_ms": {
+          "n": 0,
+          "p50": null,
+          "p95": null
+        },
+        "interruption_ms": {
+          "n": 0,
+          "p50": null,
+          "p95": null
+        },
+        "expected_replies": 0,
+        "streamed_turns": 0,
+        "wav_turns": 0,
+        "limits_ms": {
+          "reply_p50": 1200,
+          "reply_p95": 2300,
+          "interruption_p95": 350
+        },
+        "passed": false
+      }
+    },
+    "latency_groups": {
+      "unknown build / legacy WAV": {
+        "calls": 3,
+        "reply_start_ms": {
+          "n": 37,
+          "p50": 3255,
+          "p95": 8332
+        },
+        "processing_ms": {
+          "n": 48,
+          "p50": 1154.5,
+          "p95": 3791
+        },
+        "audio_fetch_ms": {
+          "n": 30,
+          "p50": 2014.5,
+          "p95": 5503
+        },
+        "audio_complete_ms": {
+          "n": 0,
+          "p50": null,
+          "p95": null
+        },
+        "interruption_ms": {
+          "n": 4,
+          "p50": 302.5,
+          "p95": 461
+        }
+      }
+    }
+  }
+}

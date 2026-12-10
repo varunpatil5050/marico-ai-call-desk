@@ -1,0 +1,54 @@
+{
+  "reviewed_at_utc": "2026-12-10T12:47:37+00:00",
+  "production_build_before_and_after": "d1681b994792ac89",
+  "python": "3.13.5",
+  "dependencies": {
+    "fastapi": "0.138.0",
+    "uvicorn": "0.49.0",
+    "httpx": "0.28.1",
+    "websockets": "16.0",
+    "openpyxl": "3.1.5",
+    "python-dotenv": "1.1.0",
+    "pydantic": "2.10.3"
+  },
+  "python_tests": {
+    "command": "python -m unittest discover -s tests -v",
+    "passed": 91,
+    "failed": 0,
+    "source_log": "test-results.txt"
+  },
+  "browser_tests": {
+    "command": "node --test tests/test_speech.mjs",
+    "node_version": "24.10.0",
+    "passed": 5,
+    "failed": 0
+  },
+  "scenario_replay": {
+    "command": "python -m marico.evaluate --json docs/review/scenario-replay.json",
+    "passed": 26,
+    "failed": 0
+  },
+  "directed_diagnostics": {
+    "command": "python scripts/review_project.py",
+    "probes": 19,
+    "satisfied": 2,
+    "unmet": 17,
+    "representative_accuracy_score": false
+  },
+  "added_script_checks": [
+    "bash -n scripts/start_git.sh",
+    "python -m py_compile scripts/review_project.py"
+  ],
+  "git": {
+    "local_initialization": "blocked: .git Operation not permitted",
+    "github_authentication": "configured token invalid",
+    "commits_created": 0,
+    "bootstrap_executed": false
+  },
+  "limitations": [
+    "No new microphone trial",
+    "No new browser interaction or load test",
+    "No second-machine clean installation",
+    "No production source changes"
+  ]
+}

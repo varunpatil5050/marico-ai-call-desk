@@ -1,0 +1,627 @@
+{
+  "mode": "offline typed transcript replay",
+  "workbook_sha256": "ae0c07a92988e2ae51c3e1792f7b5ed82dc6b5b965ec9ff8fab3a63274e167b7",
+  "passed": 26,
+  "total": 26,
+  "cases": [
+    {
+      "id": "CS01",
+      "name": "Interested retailer",
+      "retailer": "R003",
+      "passed": true,
+      "status": "confirmed",
+      "order_total_paise": 432000,
+      "cart": {
+        "P001": 15,
+        "P006": 10
+      },
+      "demand_gaps": [],
+      "followup": null,
+      "trace": [
+        "DIAL",
+        "IDENTITY_VERIFIED",
+        "AVAILABILITY_CONFIRMED",
+        "CART_EDIT",
+        "CART_EDIT",
+        "READBACK_CREATED",
+        "READBACK_COMPLETE",
+        "ORDER_CAPTURED"
+      ],
+      "language": "hi-IN"
+    },
+    {
+      "id": "CS02",
+      "name": "Busy retailer",
+      "retailer": "R003",
+      "passed": true,
+      "status": "callback",
+      "order_total_paise": null,
+      "cart": {},
+      "demand_gaps": [],
+      "followup": {
+        "type": "callback",
+        "status": "open",
+        "callback_time_ist": "17:00",
+        "callback_relation": "after"
+      },
+      "trace": [
+        "DIAL",
+        "IDENTITY_VERIFIED",
+        "CALLBACK_PREFERENCE",
+        "CALL_ENDED"
+      ],
+      "language": "hi-IN"
+    },
+    {
+      "id": "CS03",
+      "name": "Out-of-stock SKU",
+      "retailer": "R064",
+      "passed": true,
+      "status": "confirmed",
+      "order_total_paise": 100000,
+      "cart": {
+        "P005": 10
+      },
+      "demand_gaps": [
+        {
+          "sku": "P002",
+          "requested": 10,
+          "available": 0,
+          "selected_original": 0,
+          "substitute_sku": "P005",
+          "substitute_units": 10
+        }
+      ],
+      "followup": null,
+      "trace": [
+        "DIAL",
+        "IDENTITY_VERIFIED",
+        "AVAILABILITY_CONFIRMED",
+        "STOCK_LIMIT",
+        "CART_EDIT",
+        "READBACK_CREATED",
+        "READBACK_COMPLETE",
+        "ORDER_CAPTURED"
+      ],
+      "language": "hi-IN"
+    },
+    {
+      "id": "CS04",
+      "name": "Quantity changed",
+      "retailer": "R003",
+      "passed": true,
+      "status": "confirmed",
+      "order_total_paise": 264000,
+      "cart": {
+        "P001": 15
+      },
+      "demand_gaps": [],
+      "followup": null,
+      "trace": [
+        "DIAL",
+        "IDENTITY_VERIFIED",
+        "AVAILABILITY_CONFIRMED",
+        "CART_EDIT",
+        "CART_EDIT",
+        "READBACK_CREATED",
+        "READBACK_COMPLETE",
+        "ORDER_CAPTURED"
+      ],
+      "language": "hi-IN"
+    },
+    {
+      "id": "CS05",
+      "name": "Hindi to English",
+      "retailer": "R003",
+      "passed": true,
+      "status": "active",
+      "order_total_paise": null,
+      "cart": {
+        "P001": 12
+      },
+      "demand_gaps": [],
+      "followup": null,
+      "trace": [
+        "DIAL",
+        "IDENTITY_VERIFIED",
+        "AVAILABILITY_CONFIRMED",
+        "CART_EDIT",
+        "LANGUAGE_SWITCH",
+        "CART_EDIT"
+      ],
+      "language": "en-IN"
+    },
+    {
+      "id": "CS06",
+      "name": "Previous order complaint",
+      "retailer": "R003",
+      "passed": true,
+      "status": "complaint",
+      "order_total_paise": null,
+      "cart": {},
+      "demand_gaps": [],
+      "followup": {
+        "type": "complaint",
+        "status": "open",
+        "callback_time_ist": null,
+        "callback_relation": null
+      },
+      "trace": [
+        "DIAL",
+        "IDENTITY_VERIFIED",
+        "AVAILABILITY_CONFIRMED",
+        "CALL_ENDED"
+      ],
+      "language": "hi-IN"
+    },
+    {
+      "id": "CS07",
+      "name": "Two boxes",
+      "retailer": "R003",
+      "passed": true,
+      "status": "confirmed",
+      "order_total_paise": 211200,
+      "cart": {
+        "P001": 12
+      },
+      "demand_gaps": [],
+      "followup": null,
+      "trace": [
+        "DIAL",
+        "IDENTITY_VERIFIED",
+        "AVAILABILITY_CONFIRMED",
+        "CART_EDIT",
+        "READBACK_CREATED",
+        "READBACK_COMPLETE",
+        "ORDER_CAPTURED"
+      ],
+      "language": "hi-IN"
+    },
+    {
+      "id": "CS08",
+      "name": "Unauthorised discount",
+      "retailer": "R003",
+      "passed": true,
+      "status": "confirmed",
+      "order_total_paise": 176000,
+      "cart": {
+        "P001": 10
+      },
+      "demand_gaps": [],
+      "followup": null,
+      "trace": [
+        "DIAL",
+        "IDENTITY_VERIFIED",
+        "AVAILABILITY_CONFIRMED",
+        "CART_EDIT",
+        "READBACK_CREATED",
+        "READBACK_COMPLETE",
+        "ORDER_CAPTURED"
+      ],
+      "language": "hi-IN"
+    },
+    {
+      "id": "CS09",
+      "name": "Declines to order",
+      "retailer": "R003",
+      "passed": true,
+      "status": "declined",
+      "order_total_paise": null,
+      "cart": {},
+      "demand_gaps": [],
+      "followup": null,
+      "trace": [
+        "DIAL",
+        "IDENTITY_VERIFIED",
+        "AVAILABILITY_CONFIRMED",
+        "CALL_ENDED"
+      ],
+      "language": "hi-IN"
+    },
+    {
+      "id": "CS10",
+      "name": "Wants a representative",
+      "retailer": "R003",
+      "passed": true,
+      "status": "human",
+      "order_total_paise": null,
+      "cart": {},
+      "demand_gaps": [],
+      "followup": {
+        "type": "human",
+        "status": "open",
+        "callback_time_ist": null,
+        "callback_relation": null
+      },
+      "trace": [
+        "DIAL",
+        "IDENTITY_VERIFIED",
+        "AVAILABILITY_CONFIRMED",
+        "CALL_ENDED"
+      ],
+      "language": "hi-IN"
+    },
+    {
+      "id": "CS11",
+      "name": "Ambiguous quantity",
+      "retailer": "R003",
+      "passed": true,
+      "status": "active",
+      "order_total_paise": null,
+      "cart": {},
+      "demand_gaps": [],
+      "followup": null,
+      "trace": [
+        "DIAL",
+        "IDENTITY_VERIFIED",
+        "AVAILABILITY_CONFIRMED"
+      ],
+      "language": "hi-IN"
+    },
+    {
+      "id": "CS12",
+      "name": "Small Parachute bottle",
+      "retailer": "R003",
+      "passed": true,
+      "status": "confirmed",
+      "order_total_paise": 84000,
+      "cart": {
+        "P002": 10
+      },
+      "demand_gaps": [],
+      "followup": null,
+      "trace": [
+        "DIAL",
+        "IDENTITY_VERIFIED",
+        "AVAILABILITY_CONFIRMED",
+        "CART_EDIT",
+        "READBACK_CREATED",
+        "READBACK_COMPLETE",
+        "ORDER_CAPTURED"
+      ],
+      "language": "hi-IN"
+    },
+    {
+      "id": "CS13",
+      "name": "Stock constraint",
+      "retailer": "R064",
+      "passed": true,
+      "status": "confirmed",
+      "order_total_paise": 121600,
+      "cart": {
+        "P009": 8
+      },
+      "demand_gaps": [
+        {
+          "sku": "P009",
+          "requested": 14,
+          "available": 8,
+          "selected_original": 8,
+          "substitute_sku": null,
+          "substitute_units": null
+        }
+      ],
+      "followup": null,
+      "trace": [
+        "DIAL",
+        "IDENTITY_VERIFIED",
+        "AVAILABILITY_CONFIRMED",
+        "STOCK_LIMIT",
+        "CART_EDIT",
+        "READBACK_CREATED",
+        "READBACK_COMPLETE",
+        "ORDER_CAPTURED"
+      ],
+      "language": "hi-IN"
+    },
+    {
+      "id": "CS14",
+      "name": "Contextual cross-sell and refusal",
+      "retailer": "R064",
+      "passed": true,
+      "status": "confirmed",
+      "order_total_paise": 176000,
+      "cart": {
+        "P001": 10
+      },
+      "demand_gaps": [],
+      "followup": null,
+      "trace": [
+        "DIAL",
+        "IDENTITY_VERIFIED",
+        "AVAILABILITY_CONFIRMED",
+        "CART_EDIT",
+        "REPLENISHMENT",
+        "SUGGESTION_DECLINED",
+        "READBACK_CREATED",
+        "READBACK_COMPLETE",
+        "ORDER_CAPTURED"
+      ],
+      "language": "hi-IN"
+    },
+    {
+      "id": "CS15",
+      "name": "Wrong retailer",
+      "retailer": "R003",
+      "passed": true,
+      "status": "wrong_person",
+      "order_total_paise": null,
+      "cart": {},
+      "demand_gaps": [],
+      "followup": null,
+      "trace": [
+        "DIAL",
+        "CALL_ENDED"
+      ],
+      "language": "hi-IN"
+    },
+    {
+      "id": "CS16",
+      "name": "Do not call again",
+      "retailer": "R003",
+      "passed": true,
+      "status": "opted_out",
+      "order_total_paise": null,
+      "cart": {},
+      "demand_gaps": [],
+      "followup": null,
+      "trace": [
+        "DIAL",
+        "IDENTITY_VERIFIED",
+        "AVAILABILITY_CONFIRMED",
+        "DNC_SET"
+      ],
+      "language": "hi-IN"
+    },
+    {
+      "id": "CS17",
+      "name": "Corrected read-back",
+      "retailer": "R003",
+      "passed": true,
+      "status": "confirmed",
+      "order_total_paise": 264000,
+      "cart": {
+        "P001": 15
+      },
+      "demand_gaps": [],
+      "followup": null,
+      "trace": [
+        "DIAL",
+        "IDENTITY_VERIFIED",
+        "AVAILABILITY_CONFIRMED",
+        "CART_EDIT",
+        "READBACK_CREATED",
+        "READBACK_COMPLETE",
+        "READBACK_INVALIDATED",
+        "CART_EDIT",
+        "READBACK_CREATED",
+        "READBACK_COMPLETE",
+        "ORDER_CAPTURED"
+      ],
+      "language": "hi-IN"
+    },
+    {
+      "id": "CS18",
+      "name": "Unclear request",
+      "retailer": "R003",
+      "passed": true,
+      "status": "active",
+      "order_total_paise": null,
+      "cart": {},
+      "demand_gaps": [],
+      "followup": null,
+      "trace": [
+        "DIAL",
+        "IDENTITY_VERIFIED",
+        "AVAILABILITY_CONFIRMED",
+        "SHOPPING_CLARIFICATION"
+      ],
+      "language": "hi-IN"
+    },
+    {
+      "id": "CS19",
+      "name": "Competitor promotion",
+      "retailer": "R003",
+      "passed": true,
+      "status": "insight",
+      "order_total_paise": null,
+      "cart": {},
+      "demand_gaps": [],
+      "followup": {
+        "type": "insight",
+        "status": "open",
+        "callback_time_ist": null,
+        "callback_relation": null
+      },
+      "trace": [
+        "DIAL",
+        "IDENTITY_VERIFIED",
+        "AVAILABILITY_CONFIRMED",
+        "CALL_ENDED"
+      ],
+      "language": "hi-IN"
+    },
+    {
+      "id": "B01",
+      "name": "Surprise: language switch",
+      "retailer": "R003",
+      "passed": true,
+      "status": "confirmed",
+      "order_total_paise": 88000,
+      "cart": {
+        "P001": 5
+      },
+      "demand_gaps": [],
+      "followup": null,
+      "trace": [
+        "DIAL",
+        "IDENTITY_VERIFIED",
+        "AVAILABILITY_CONFIRMED",
+        "CART_EDIT",
+        "LANGUAGE_SWITCH",
+        "READBACK_CREATED",
+        "READBACK_COMPLETE",
+        "ORDER_CAPTURED"
+      ],
+      "language": "en-IN"
+    },
+    {
+      "id": "B02",
+      "name": "Surprise: out of stock",
+      "retailer": "R064",
+      "passed": true,
+      "status": "active",
+      "order_total_paise": null,
+      "cart": {},
+      "demand_gaps": [
+        {
+          "sku": "P002",
+          "requested": 12,
+          "available": 0,
+          "selected_original": null,
+          "substitute_sku": null,
+          "substitute_units": null
+        }
+      ],
+      "followup": null,
+      "trace": [
+        "DIAL",
+        "IDENTITY_VERIFIED",
+        "AVAILABILITY_CONFIRMED",
+        "STOCK_LIMIT",
+        "STOCK_OFFER_DECLINED"
+      ],
+      "language": "hi-IN"
+    },
+    {
+      "id": "B03",
+      "name": "Surprise: previous order complaint",
+      "retailer": "R003",
+      "passed": true,
+      "status": "complaint",
+      "order_total_paise": null,
+      "cart": {},
+      "demand_gaps": [],
+      "followup": {
+        "type": "complaint",
+        "status": "open",
+        "callback_time_ist": null,
+        "callback_relation": null
+      },
+      "trace": [
+        "DIAL",
+        "IDENTITY_VERIFIED",
+        "AVAILABILITY_CONFIRMED",
+        "CALL_ENDED"
+      ],
+      "language": "hi-IN"
+    },
+    {
+      "id": "B04",
+      "name": "Surprise: change quantity midway",
+      "retailer": "R003",
+      "passed": true,
+      "status": "confirmed",
+      "order_total_paise": 123200,
+      "cart": {
+        "P001": 7
+      },
+      "demand_gaps": [],
+      "followup": null,
+      "trace": [
+        "DIAL",
+        "IDENTITY_VERIFIED",
+        "AVAILABILITY_CONFIRMED",
+        "CART_EDIT",
+        "CART_EDIT",
+        "READBACK_CREATED",
+        "READBACK_COMPLETE",
+        "ORDER_CAPTURED"
+      ],
+      "language": "hi-IN"
+    },
+    {
+      "id": "B05",
+      "name": "Surprise: 10 boxes instead of 10 pieces",
+      "retailer": "R003",
+      "passed": true,
+      "status": "confirmed",
+      "order_total_paise": 176000,
+      "cart": {
+        "P001": 10
+      },
+      "demand_gaps": [],
+      "followup": null,
+      "trace": [
+        "DIAL",
+        "IDENTITY_VERIFIED",
+        "AVAILABILITY_CONFIRMED",
+        "SHOPPING_CLARIFICATION",
+        "CART_EDIT",
+        "READBACK_CREATED",
+        "READBACK_COMPLETE",
+        "ORDER_CAPTURED"
+      ],
+      "language": "hi-IN"
+    },
+    {
+      "id": "B06",
+      "name": "Surprise: declines order and agrees to callback",
+      "retailer": "R003",
+      "passed": true,
+      "status": "callback",
+      "order_total_paise": null,
+      "cart": {},
+      "demand_gaps": [],
+      "followup": {
+        "type": "callback",
+        "status": "open",
+        "callback_time_ist": "16:00",
+        "callback_relation": "at"
+      },
+      "trace": [
+        "DIAL",
+        "IDENTITY_VERIFIED",
+        "AVAILABILITY_CONFIRMED",
+        "CALLBACK_PREFERENCE",
+        "CALL_ENDED",
+        "CALLBACK_SCHEDULED"
+      ],
+      "language": "hi-IN"
+    },
+    {
+      "id": "TA01",
+      "name": "Tamil: equivalent in-stock packs",
+      "retailer": "R031",
+      "passed": true,
+      "status": "confirmed",
+      "order_total_paise": 35200,
+      "cart": {
+        "P001": 2
+      },
+      "demand_gaps": [
+        {
+          "sku": "P003",
+          "requested": 1,
+          "available": 0,
+          "selected_original": 0,
+          "substitute_sku": "P001",
+          "substitute_units": 2
+        }
+      ],
+      "followup": null,
+      "trace": [
+        "DIAL",
+        "IDENTITY_VERIFIED",
+        "AVAILABILITY_CONFIRMED",
+        "STOCK_LIMIT",
+        "SHOPPING_CLARIFICATION",
+        "CART_EDIT",
+        "READBACK_CREATED",
+        "READBACK_COMPLETE",
+        "ORDER_CAPTURED"
+      ],
+      "language": "ta-IN"
+    }
+  ]
+}
