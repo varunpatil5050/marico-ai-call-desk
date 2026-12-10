@@ -4,7 +4,7 @@ Local prototype for simulated outbound calls to the synthetic retailers in the M
 
 ## Run locally
 
-On a Mac, double-click **Start_Marico.command** in Finder. It opens the call desk once the server is ready and preselects R003. It selects Live microphone when voice is configured. Keep the Terminal window open while placing the simulated call.
+On a Mac, double-click **Start_Marico.command** in Finder. It opens the call desk once the server is ready and preselects R003. Keep the Terminal window open while placing the simulated call.
 
 ### Manual setup
 
@@ -18,14 +18,14 @@ make test
 make dev
 ```
 
-Open [the local call desk](http://127.0.0.1:8000). The typed simulator starts without API credentials. It runs on the same cart, checkout, inventory and order-submission logic as microphone calls. Start the app with a single Uvicorn worker. It binds to loopback and uses synthetic data.
+Open [the local call desk](http://127.0.0.1:8000). Configure the voice credentials below to place microphone calls. Start the app with a single Uvicorn worker. It binds to loopback and uses synthetic data. `make eval` runs the same cart, checkout, inventory and order submission logic through an internal text harness without API credentials.
 
 ## Try the first order
 
 1. Select **R003**, keep the simulated time at **15:00 IST**, and place the simulated call.
-2. Answer. Type **yes** to confirm the shop and **yes** again to confirm you can talk.
-3. Type **15 P001 and 10 P006**, then **read back**.
-4. Review the displayed summary and type **yes**. The saved order should total **₹4,320** on a clean database.
+2. Answer and allow microphone access. Say **हाँ** to confirm the shop and **हाँ** again to confirm you can talk.
+3. Say **Parachute 500 ml के 15 पीस और Saffola Gold 1 litre के 10 पैक**, then ask **ऑर्डर सुनाइए**.
+4. Listen to the full read-back and say **हाँ, ऑर्डर कर दीजिए**. The saved order should total **₹4,320** on a clean database.
 5. Wait for the local distributor receipt. Open **View bill** to see quantities, unit prices, and totals, or download the order JSON.
 
 **Past orders** lists confirmed orders across restarts. Filter by retailer and use **View bill** to print or save the bill as a PDF. Normal launches, including `--retailer R069`, reuse the main database. Pass `--fresh` for a separate rehearsal with fresh stock.
@@ -81,15 +81,17 @@ When a retailer gives an explicit callback time such as “after 5 PM,” the fo
 
 On **R003**, say **Call me back tomorrow at 4 p.m.** The simulator records a 16:00–16:01 IST slot relative to the selected **Simulated date**. Requests such as **tomorrow after 4 p.m.** use the overlap with the retailer’s preferred hours and the desk’s 10:00–19:00 IST operating hours. Missing dates, ambiguous times and requests outside that overlap stay open for a human to arrange. During the scheduled window the follow-up shows **Simulate callback**. Once pressed, the task links to one call and displays its outcome. An opt-out cancels open callback tasks.
 
-### Ranked call queue and no answer
+### Call setup and no answer
 
-Select the simulated date, time and call mode to see the number of eligible retailers. **Call next** picks a due callback first, then the highest-ranked retailer with replenishment available. The score explains how urgency, order value and available stock contribute. Ties favour the retailer with the oldest attempt. The selected retailer’s status explains an exclusion such as do-not-call, outside hours, an open call or an unsupported speech language. **Simulate outbound call** remains available for individual fixtures. A call that rings for 45 seconds without being answered is recorded as **No answer** in Saved activity. The operator can place a later attempt.
+Select a retailer, a simulated date and time, and **Simulate outbound call**. Call setup shows actionable restrictions such as do-not-call, outside hours or an unsupported speech language. A call that rings for 45 seconds without being answered is recorded as **No answer** in Saved activity. Due callbacks can be started from their saved activity entries. The queue API still provides the ranking used in the scheduling and prioritisation scenarios.
 
 ## Enable microphone mode
 
-Copy `.env.example` to `.env` and set `SARVAM_API_KEY` locally. Set `GEMINI_API_KEY` to enable the secondary conversation provider. Restart the process, select **Live microphone**, and grant microphone access when answering. Provider keys remain on the server.
+Copy `.env.example` to `.env` and set `SARVAM_API_KEY` locally. Set `GEMINI_API_KEY` to enable the secondary conversation provider. Restart the process and grant microphone access when answering. Provider keys remain on the server.
 
-Speech recognition starts in the retailer’s preferred language. For R003, try **आप किस बारे में फोन कर रहे हैं?** or **जी हाँ, Friends Provisions से बात हो रही है**. Once the shop is verified, you can ask **आपके पास पैराशूट 500 एमएल के पंद्रह पीस हैं क्या?** or end the call with **अभी बात नहीं कर सकते**. Use **Listen in** to change the recognizer to English, Tamil or automatic detection. Choose **AI text rehearsal** to use the same interpreter with typed input and see the latest decision under **Decision trace**. The offline typed simulator remains available without keys.
+Speech recognition starts in the retailer’s preferred language. The desk has voice paths for Hindi, Tamil, Marathi, Gujarati, Telugu, Kannada and Bengali, with English available as an additional call language. **Listen in** switches the recognizer or selects automatic detection. Ask the agent to change languages to switch the spoken replies while retaining the cart. For R003, try **जी हाँ, Friends Provisions से बात हो रही है**.
+
+For the added languages, try R005 (Gujarati, 17:00 IST), R013 (Telugu, 15:00 IST), R015 (Kannada, 10:00 IST), or R017 (Bengali, 15:00 IST). The test suite exercises retailer selection, localized prompts, stock and price queries, quantity changes, explicit read-back confirmation and callback capture. Microphone quality and latency have a separate live acceptance run.
 
 For a mid-call correction, try **Saffola Masala Oats चाहिए, और Saffola Gold निकाल दीजिए**. Once the agent asks for the packet count, **10 piece** answers that question. Ask **what's in my order so far?** to hear the draft and its total. Use **read back** when you're ready to place it.
 
@@ -103,9 +105,9 @@ The call desk plays complete WAV replies by default. Its streaming benchmark pla
 
 The browser reports median time to first playback and median fetch time to playable audio. Each trace reports the transport, time to first playable frame or WAV, time to receive all audio, and turn processing time when available. To compare transports using one build and the same rehearsal phrases, open [streaming audio](http://127.0.0.1:8000/?mode=voice&tts=stream) and [WAV audio](http://127.0.0.1:8000/?mode=voice&tts=wav) in separate runs. Run `make test-browser` with Node.js 24 to check framing and playback timing logic.
 
-Add an OpenAI project key as `OPENAI_API_KEY` in `.env`, then restart the server to use OpenAI for turns that need a conversation model. The default is `gpt-5.4-mini`. Set `OPENAI_MODEL=gpt-6.2-sol` to compare Sol. When OpenAI is unconfigured or unavailable, the app can use `sarvam-105b-conversations` and then Gemini if configured. Sarvam still supplies live transcription and playback. OpenAI also works with **AI text rehearsal** by itself. The decision trace shows the actual model used for each turn or the local fallback.
+Add an OpenAI project key as `OPENAI_API_KEY` in `.env`, then restart the server to use OpenAI for turns that need a conversation model. The default is `gpt-5.4-mini`. Set `OPENAI_MODEL=gpt-6.2-sol` to compare Sol. When OpenAI is unconfigured or unavailable, the app can use `sarvam-105b-conversations` and then Gemini if configured. Sarvam still supplies live transcription and playback. The decision trace shows the actual model used for each turn or the local fallback.
 
-OpenAI receives the recent transcript, the open question, and the relevant order context through the Responses API. The request sets `store` to `false`. The offline typed simulator and clear checkout controls can run without a conversation model call.
+When the conversation needs a model, it receives the call transcript so far, the open question, the most recently discussed stock options, and the current cart. OpenAI requests set `store` to `false`. Clear replies to the opening questions, named stock lists, and the checkout confirmation can run without a model call.
 
 ## Implementation
 

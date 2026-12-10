@@ -5,6 +5,9 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, PrivateAttr
 
+from . import regional_speech as regional
+from .locales import LANGUAGE_NAMES, LocaleCode
+
 
 class LineIntent(BaseModel):
     sku: str = ""
@@ -21,7 +24,7 @@ class Turn(BaseModel):
         "price", "stock", "stock_overview", "stock_more", "purchase_history", "offer_details", "discount", "acknowledge",
         "callback", "complaint", "human", "insight", "switch", "answer", "wait", "clarify", "fragment",
     ] = "clarify"
-    language: Literal["en-IN", "hi-IN", "ta-IN", "mr-IN"] | None = None
+    language: LocaleCode | None = None
     lines: list[LineIntent] = Field(default_factory=list, max_length=12)
     spoken: str = Field(default="", max_length=180)
     _source: str | None = PrivateAttr(default=None)
@@ -78,16 +81,46 @@ AVAILABILITY_YES = rf"(?:yes|yeah|yep|sure|okay?|ha+n?(?:ji)?|ji|ह[ाँा�
 AVAILABILITY_NO = rf"(?:(?:अभी|बिल्कुल|abhi|bilkul|आत्ता|सध्या) )?(?:no|nope|na+h*|nah[ií]+|नहीं|नही|ना|{TAMIL_NO}|{MARATHI_NO})"
 AVAILABILITY_ACCEPT = re.compile(
     rf"(?:{AVAILABILITY_YES} )*(?:{AVAILABILITY_YES}|(?:go ahead|बोलिए|बोलिये|बताइए|बताइये|boliye|bataiye)"
-    r"|(?:अभी )?(?:बात )?कर सक(?:ते|ती|ता)(?: हैं| हूँ| हूं)|करिए ना फिर"
+    r"|(?:अभी )?(?:बात )?कर सक(?:ते|ती|ता)(?: हैं| है| हूँ| हूं| हुँ| हो)?|करिए ना फिर"
     r"|(?:abhi )?baat kar sakte (?:hain|hai)|பேசலாம்|बोला|सांगा|(?:आत्ता )?(?:वेळ आहे|बोलू शकतो|बोलू शकते))"
 )
 STOCK_ACCEPT = re.compile(
     r"(?:(?:जी|ह[ाँां]+|ठीक है|yes|okay|ha+n|ji) )*"
-    r"(?:ह[ाँां]+|yes|(?:दे|भेज) (?:दो|दीजिए|दीजिये|दें)|send (?:it|them)|give me (?:that|those)|i(?:'ll| will) take (?:it|them))"
+    r"(?:ह[ाँां]+|yes|(?:(?:इतने|उतने|इतनी|उतनी)(?: (?:पीस|पैक|पैकेट|pieces?|packs?|packets?|units?))? |(?:इसे|उसे|यही|वही) )?"
+    r"(?:दे|भेज|जोड़|डाल) (?:दो|दीजिए|दीजिये|दें)|(?:send|add) (?:it|them|that|those)|give me (?:that|those)|i(?:'ll| will) take (?:it|them))"
     r"(?: (?:जी|please))?"
 )
-QUANTITY_CORRECTION = re.compile(r"\b(?:make (?:it|that)|change (?:it|that) to|set (?:it|that) to)\b|बदल दीजिए")
-FINISHED_SHOPPING = re.compile(r"(?:no )?(?:this is fine|that's all|that is all|nothing else|no more|all set|एवढंच|आणखी काही नको)")
+QUANTITY_CORRECTION = re.compile(
+    r"\b(?:make (?:it|that)|change (?:it|that) to|set (?:it|that) to)\b|बदल दीजिए|" + regional.CORRECTION
+)
+ORDER_DONE = (
+    r"(?:(?:(?:my|our|the|this|that) )?order (?:is )?(?:all )?done"
+    r"|(?:(?:मेरा|हमारा|ये|यह) )?(?:ऑर्डर|आर्डर|order) हो गया(?: है)?"
+    r"|हो गया(?: है)? (?:ऑर्डर|आर्डर|order)(?: है)?"
+    r"|(?:(?:mera|hamara) )?order ho gaya(?: hai)?|ho gaya(?: hai)? order(?: hai)?)"
+)
+ORDER_DONE_CONFIRMATION = re.compile(
+    rf"(?:(?:yes|yeah|ठीक है|ह[ाँां]+|जी|haan|ji) )*{ORDER_DONE}"
+    r"(?: (?:जी|ji))?(?: (?:thanks|thank you|धन्यवाद|शुक्रिया))?"
+)
+FINISHED_SHOPPING = re.compile(
+    r"(?:(?:no|okay?|yes|yeah|ठीक है|हाँ|जी|नहीं|नही|ना|nahin?|haan|ji) )*"
+    r"(?:this is fine|that(?:'s| is|s) (?:all|enough)(?: for now)?|nothing else|no more(?: items)?|all set"
+    r"|(?:(?:i(?:'m| am|m)|we(?:'re| are|re)) )?(?:all )?done(?: (?:ordering|for now))?"
+    r"|i (?:don't|do not|dont) (?:need|want) anything else"
+    r"|(?:i (?:got|have(?: got)?)|i've got) (?:everything|all) i need"
+    r"(?: (?:and )?i (?:don't|do not|dont) (?:need|want) anything else)?"
+    rf"|{ORDER_DONE}|हो गया(?: है)?|ho gaya(?: hai)?"
+    r"|बस(?: इतना(?: ही)?| हो गया)?|और कुछ(?: भी)? (?:नहीं|नही)(?: चाहिए)?"
+    r"|aur (?:kuch|kuchh)(?: bhi)? nahin?(?: (?:chahiye|chahie|chaiye))?"
+    r"|एवढंच|आणखी काही नको"
+    r"|அவ்வளவுதான்|அவ்வளவு தான்|வேறு எதுவும் வேண்டாம்)"
+    r"(?: (?:जी|ji))?(?: (?:thanks(?: a lot)?|thank you|धन्यवाद|शुक्रिया|நன்றி))?"
+)
+POLITE_DECLINE = re.compile(
+    r"(?:no (?:thanks(?: a lot)?|thank you)|(?:जी )?(?:नहीं|नही|ना) "
+    r"(?:(?:धन्यवाद|शुक्रिया)(?: आपका)?|आपका (?:धन्यवाद|शुक्रिया)))"
+)
 LAST_PURCHASE_QUESTION = re.compile(
     r"\b(?:what|which|how many)\b.*\b(?:last time|last order|previous order)\b"
     r"|(?:पिछली बार|पिछला ऑर्डर).*(?:कितने|कितनी|क्या)|(?:கடைசியாக|போன முறை).*(?:என்ன|எத்தனை)"
@@ -112,7 +145,8 @@ STOCK_OVERVIEW = re.compile(
     r"|(?:आपके पास|आप के पास|तुम्हारे पास|आपके यहाँ).*(?:क्या|कौन[- ]?से|कौन[- ]?कौन).*(?:है|हैं|उपलब्ध)"
     r"|(?:क्या[- ]क्या|कौन[- ]कौन).*(?:स्टॉक|stock|उपलब्ध).*(?:है|हैं)"
     r"|क्या(?:[- ]क्या)? (?:है|हैं) (?:आपके|आप के) पास"
-    r"|क्या (?:उपलब्ध|स्टॉक में) (?:है|हैं)"
+    r"|(?:क्या (?:उपलब्ध|स्टॉक में)|(?:available|उपलब्ध) क्या) (?:है|हैं)"
+    r"|(?:^|\s)में (?:क्या|कौन[- ]?से)(?:[- ]क्या)?(?: .{1,35})? (?:है|हैं|मिलेगा|मिलेंगे)"
     r"|\b(?:aapke paas|aap ke paas).*(?:kya|kaun).*(?:hai|hain)\b"
     r"|உங்களிடம்.*என்ன.*(?:இருக்கு|கிடைக்கும்)|என்னென்ன.*(?:கையிருப்பு|ஸ்டாக்)"
     r"|(?:तुमच्याकडे|आपल्याकडे).*(?:काय|कोणता|कोणते).*(?:आहे|आहेत|मिळेल)"
@@ -120,7 +154,7 @@ STOCK_OVERVIEW = re.compile(
 )
 STOCK_QUESTION = re.compile(
     r"\b(?:do you (?:have|carry|stock)|(?:is|are) .+ (?:in stock|available)|how many .* (?:in stock|available))\b"
-    r"|(?:आपके पास|आप के पास|तुम्हारे पास|आपके यहाँ).+ (?:है|हैं|मिलेगा|मिलेगी|मिलेंगे)"
+    r"|(?:आपके पास|आप के पास|तुम्हारे पास|आपके यहाँ|(?:distributor|डिस्ट्रिब्यूटर) के पास).+ (?:है|हैं|मिलेगा|मिलेगी|मिलेंगे)"
     r"|(?:स्टॉक|stock) (?:है क्या|में है|में हैं|कितना है)|कितने पीस (?:हैं|उपलब्ध)"
     r"|உங்களிடம்.+(?:இருக்கிறதா|கிடைக்குமா|இருக்கா)"
     r"|(?:तुमच्याकडे|आपल्याकडे|स्टॉकमध्ये).+(?:आहे|आहेत|मिळेल)|(?:आहे|आहेत|मिळेल) का[।.!? ]*$"
@@ -172,6 +206,16 @@ NUMBER_WORDS = {
     "ஒரு": 1, "ஒன்று": 1, "ஒன்னு": 1, "ஒண்ணு": 1, "இரண்டு": 2, "மூன்று": 3, "நான்கு": 4, "ஐந்து": 5,
     "ஆறு": 6, "ஏழு": 7, "எட்டு": 8, "ஒன்பது": 9, "பத்து": 10, "பதினைந்து": 15, "இருபது": 20,
 }
+NUMBER_WORDS.update(regional.NUMBER_WORDS)
+NUMBER_WORDS.update({"one dozen": 12, "two dozen": 24, "three dozen": 36})
+for tens, base in (
+    ("twenty", 20), ("thirty", 30), ("forty", 40), ("fifty", 50),
+    ("sixty", 60), ("seventy", 70), ("eighty", 80), ("ninety", 90),
+):
+    NUMBER_WORDS[tens] = base
+    for digit, word in enumerate(("one", "two", "three", "four", "five", "six", "seven", "eight", "nine"), 1):
+        NUMBER_WORDS[f"{tens} {word}"] = NUMBER_WORDS[f"{tens}-{word}"] = base + digit
+NUMBER_PATTERN = "|".join(re.escape(word) for word in sorted(NUMBER_WORDS, key=len, reverse=True))
 PACK_RE = re.compile(r"(?<!\w)(\d+(?:\.\d+)?)\s*(ml|litres?|liters?|l|kg|g)\b")
 SPOKEN_TERMS = {
     "पैराशूट": "parachute", "पैराशुट": "parachute", "सफोला": "saffola", "सफ़ोला": "saffola",
@@ -187,30 +231,32 @@ SPOKEN_TERMS = {
     "மில்லி லிட்டர்": " ml", "மில்லிலிட்டர்": " ml", "மில்லி": " ml", "ஒரு லிட்டர்": "1 litre",
     "லிட்டர்": " litre", "கிராம்": " g", "ஐநூறு": "500", "இருநூறு": "200",
 }
+SPOKEN_TERMS.update(regional.TERMS)
 SPOKEN_TERM_RE = re.compile("|".join(re.escape(term) for term in sorted(SPOKEN_TERMS, key=len, reverse=True)))
 TAMIL_ROMAN_LITRE = re.compile(r"\boru\s+lit(?:er|re|ar)\b")
 TAMIL_ROMAN_ONE = re.compile(r"\b(?:onnu|ondru)\s*ve(?:n|ṇ)(?:am|um)\b")
 UNCLEAR_STOCK_REPLY = {"சாரி", "சோரி", "sorry"}
-QUANTITY_RE = re.compile(r"(?<!\w)(?:\d+|" + "|".join(re.escape(word) for word in NUMBER_WORDS) + r")(?!\w)")
+QUANTITY_RE = re.compile(r"(?<![\w+.-])(?<!\d,)(?:\d+|" + NUMBER_PATTERN + r")(?!\w|[.,]\d)")
+INVALID_COUNT = re.compile(r"(?<!\w)(?:[+-]\s*\d+|(?:\d+[.,]\d+)|[.]\d+)")
 HINDI_COMMAND_DO = re.compile(r"(?<!\S)(?:भेज|दे|कर|करवा|बढ़ा|हटा) दो(?!\w)")
 BOX_RE = re.compile(r"\b(?:box(?:es)?|cartons?|peti|cases?)\b|डिब्ब|बॉक्स|पेटी|பெட்டி")
 REMOVE_RE = re.compile(r"\b(?:remove|delete|take (?:it |that )?out|drop|leave out)\b|निकाल|हटा|मत डाल|काढून टाका|ऑर्डरमधून काढा")
 KEEP_RE = re.compile(r"(?:don't|do not|मत)\s+(?:remove|delete|take (?:it |that )?out|drop|leave out|निकाल|हटा)"
                      r"|(?:निकालना|हटाना) मत|काढू नका")
+COUNT_UNIT = rf"(?:pieces?|pc|pcs|units?|packets?|packs?|bottles?|पीस|पैक|पैकेट|பீஸ்|பேக்|नग|पॅक|पाकिटे|बाटल्या|{regional.COUNT_SUFFIX})"
 COUNT_ONLY = re.compile(
     rf"(?:(?:जी|हाँ|हां|yes|okay|ठीक है|हो|होय)(?: तो)? )?(?:एक काम कीजिए )?"
-    rf"(\d+|{'|'.join(map(re.escape, NUMBER_WORDS))})"
-    r"(?:\s*(?:pieces?|pc|pcs|units?|packets?|packs?|पीस|पैक|पैकेट|பீஸ்|பேக்|नग|पॅक|पाकिटे|बाटल्या))?"
-    r"(?: (?:दीजिए|दीजिये|दे दीजिए|भेज दो|please|द्या|पाठवा|टाका))?(?: (?:जी|भाई))?"
+    rf"(\d+|{NUMBER_PATTERN})"
+    rf"(?:\s*{COUNT_UNIT})?"
+    rf"(?: (?:दीजिए|दीजिये|(?:दे|भेज|कर) (?:दीजिए|दीजिये|दो)|please|द्या|पाठवा|टाका|{regional.COUNT_VERB}))?(?: (?:जी|भाई))?"
 )
-COUNT_UNIT = r"(?:pieces?|units?|packs?|bottles?|pcs|नग|पीस|बाटल्या|पॅक|पाकिटे)"
 FROM_TO_QUANTITY = re.compile(
     rf"\b(?:change|correct|update|set|revise|replace)\b.*?(?P<old>{QUANTITY_RE.pattern})"
     rf"(?: {COUNT_UNIT})? (?:to|with) (?P<new>{QUANTITY_RE.pattern})"
     rf"|(?P<previous>{QUANTITY_RE.pattern})(?: {COUNT_UNIT})? (?:वरून|बदलून|काढून) "
     rf"(?P<requested>{QUANTITY_RE.pattern})(?: {COUNT_UNIT})? (?:करा|टाका|द्या|पाठवा)"
 )
-NEGATED_COUNT = re.compile(rf"^(?:{COUNT_UNIT} )?(?:नाही|नको|नहीं|नही)(?: |$)")
+NEGATED_COUNT = re.compile(rf"^(?:{COUNT_UNIT} )?(?:नाही|नको|नहीं|नही|{regional.NEGATED_COUNTS})(?: |$)")
 PER_BOX = re.compile(r"(.+?) (?:per (?:box|carton)|in each (?:box|carton)|each)")
 AMBIGUOUS_QUANTITY = re.compile(r"\b(?:a few|several|some more|a couple more)\b|कुछ और|கொஞ்சம்")
 SHELF_REPORT = re.compile(
@@ -225,6 +271,7 @@ LARGER_PACK = re.compile(r"\b(?:larger|bigger) packs?\b|बड़ा पैक|�
 def speech_text(text):
     value = TAMIL_ROMAN_LITRE.sub("1 litre", normalize(text))
     value = TAMIL_ROMAN_ONE.sub("ஒன்று வேண்டும்", value)
+    value = regional.ATTACHED_COUNT.sub(r"\1 units ", value)
     value = SPOKEN_TERM_RE.sub(lambda match: SPOKEN_TERMS[match[0]], value)
     return re.sub(r"(?<=[a-z])(?=(?:च्या|चे|ची|चा)(?:\s|[।.,!?]|$))", " ", value)
 
@@ -233,7 +280,20 @@ def acknowledgement(text):
     return " ".join(re.sub(r"[,।.…!?]+", " ", normalize(text)).split())
 
 
+def finished_shopping(text):
+    if "?" in normalize(text):
+        return False
+    phrase = acknowledgement(text)
+    return bool(FINISHED_SHOPPING.fullmatch(phrase) or regional.FINISHED.fullmatch(phrase))
+
+
+def politely_declines(text):
+    return "?" not in normalize(text) and bool(POLITE_DECLINE.fullmatch(acknowledgement(text)))
+
+
 def contains_number(text, quantity):
+    if INVALID_COUNT.search(text):
+        return False
     return any(token[0] == str(quantity) or NUMBER_WORDS.get(token[0]) == quantity
                for token in QUANTITY_RE.finditer(HINDI_COMMAND_DO.sub("", speech_text(text))))
 
@@ -259,6 +319,14 @@ def carton_quantity(text):
 
 def callback_preference(text):
     value = acknowledgement(re.sub(r"\b([ap])\.\s*(m)\.", r"\1\2", normalize(text)))
+    local_time = regional.LOCAL_CLOCK_RE.search(value)
+    if local_time and not regional.AMBIGUOUS_CALLBACK.search(value):
+        hour_word = local_time["hour"]
+        hour = int(hour_word) if hour_word.isdecimal() else NUMBER_WORDS.get(hour_word)
+        minute = int(local_time["minute"] or 0)
+        if hour is not None and 1 <= hour <= 12 and 0 <= minute < 60:
+            hour = hour % 12 + (12 if regional.CLOCK_PERIOD[local_time["period"]] == "pm" else 0)
+            return f"{hour:02d}:{minute:02d}", "at"
     match = re.search(r"\b(after|at|before)\s+(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)"
                       r"(?::(\d\d))?\s*(am|pm)?\b", value)
     if match:
@@ -276,20 +344,34 @@ def callback_preference(text):
     return None, None
 
 
-def is_affirmative(text):
-    return not normalize(text).endswith("?") and bool(AFFIRMATIVE.fullmatch(acknowledgement(text)))
-
-
-def is_order_confirmation(text):
+def callback_days(text):
     value = normalize(text)
+    return (re.findall(r"\b(today|tomorrow)\b", value) +
+            [regional.DAY_WORDS[match[0]] for match in regional.DAY_RE.finditer(value)])
+
+
+def is_affirmative(text):
+    phrase = acknowledgement(text)
+    return not normalize(text).endswith(("?", "？")) and bool(
+        AFFIRMATIVE.fullmatch(phrase) or regional.YES.fullmatch(phrase)
+    )
+
+
+def is_order_confirmation(text, *, allow_order_done=False):
+    value = normalize(text)
+    if any(mark in value for mark in ("?", "？")):
+        return False
     phrase = acknowledgement(value)
-    return "?" not in value and (is_affirmative(value) or bool(ORDER_CONFIRMATION.fullmatch(phrase))
-                                 or bool(TAMIL_ORDER_CONFIRMATION.fullmatch(phrase))
-                                 or bool(MARATHI_ORDER_CONFIRMATION.fullmatch(phrase)))
+    return is_affirmative(value) or any(pattern.fullmatch(phrase) for pattern in (
+        ORDER_CONFIRMATION, TAMIL_ORDER_CONFIRMATION, MARATHI_ORDER_CONFIRMATION, regional.CONFIRM_ORDER,
+    )) or (allow_order_done and bool(ORDER_DONE_CONFIRMATION.fullmatch(phrase)))
 
 
 def is_negative(text):
-    return "?" not in normalize(text) and bool(re.fullmatch(rf"(?:{AVAILABILITY_NO} )*{AVAILABILITY_NO}", acknowledgement(text)))
+    phrase = acknowledgement(text)
+    return not any(mark in normalize(text) for mark in ("?", "？")) and bool(
+        re.fullmatch(rf"(?:{AVAILABILITY_NO} )*{AVAILABILITY_NO}", phrase) or regional.NO.fullmatch(phrase)
+    )
 
 
 def unclear_confirmation_reply(text):
@@ -307,7 +389,8 @@ def unclear_confirmation_reply(text):
 def accepts_stock_offer(text):
     phrase = acknowledgement(text)
     return "?" not in normalize(text) and (is_affirmative(text) or bool(STOCK_ACCEPT.fullmatch(phrase))
-                                           or bool(MARATHI_STOCK_ACCEPT.fullmatch(phrase)))
+                                           or bool(MARATHI_STOCK_ACCEPT.fullmatch(phrase))
+                                           or bool(regional.STOCK_ACCEPT.fullmatch(phrase)))
 
 
 def accepts_suggestion(text):
@@ -316,7 +399,7 @@ def accepts_suggestion(text):
 
 def explicit_order_request(text):
     value = speech_text(text)
-    if re.search(r"\b(?:don't|do not|not)\b|नहीं|नही|मत|வேண்டாம்|नाही|नको", value):
+    if re.search(r"\b(?:don't|do not|not)\b|नहीं|नही|मत|வேண்டாம்|नाही|नको|" + regional.NEGATED_COUNTS, value):
         return False
     return bool(POLITE_ORDER.search(value) or re.search(
         r"\b(?:send|add|make it|remove|change it|give me|i need|i want|i(?:'ll| will) take)\b"
@@ -341,6 +424,10 @@ def is_read_only_question(text):
 
 def call_question(text):
     value = normalize(text)
+    if regional.CALL_REASON.search(value):
+        return "call_reason"
+    if regional.CALLER_IDENTITY.search(value):
+        return "caller_identity"
     if re.search(r"\bare you (?:an? )?(?:human|real person|ai|bot|robot)\b|(?:आप|तुम).*(?:इंसान|एआई|रोबोट).*\bक्या"
                  r"|क्या (?:आप|तुम).*(?:इंसान|एआई|रोबोट)|நீங்கள் (?:மனிதரா|தானியங்கியா)"
                  r"|तुम्ही (?:माणूस|एआय|रोबोट) आहात का", value):
@@ -391,8 +478,11 @@ def explicit_control(text, phase, retailer_name=None):
     if re.search(r"\b(wrong number|wrong store|not the owner|not this shop|not (?:the|your) (?:right|named) (?:shop|retailer)|galat number)\b"
                  r"|गलत नंबर|चुकीचा (?:नंबर|क्रमांक)|हे ते दुकान नाही", value):
         return "wrong_person"
+    if intent := regional.regional_control(value, acknowledgement(value), phase):
+        return intent
     if re.search(r"\b(?:call (?:me |us )?back|callback|baad mein (?:call|phone|baat))\b"
-                 r"|बाद में (?:कॉल|फोन|फ़ोन|बात)|பிறகு அழை|(?:नंतर|उद्या|परत|पुन्हा).*?(?:कॉल|फोन) करा", value):
+                 r"|बाद में (?:कॉल|फोन|फ़ोन|बात)|பிறகு அழை|(?:नंतर|उद्या|परत|पुन्हा).*?(?:कॉल|फोन) करा"
+                 r"|(?:कल|आज).*?(?:कॉल|फोन|फ़ोन) (?:करिए|करिये|कीजिए|कीजिये|करना)", value):
         return "callback"
     if re.search(r"\b(?:end|hang up|disconnect) (?:the|this) call\b|(?:कॉल|फोन) (?:बंद करा|ठेवा)", value):
         return "decline"
@@ -408,6 +498,8 @@ def explicit_control(text, phase, retailer_name=None):
         return "insight"
     if re.search(r"\b(discount|credit terms)\b|छूट|தள்ளுபடி|सवलत|उधारी", value):
         return "discount"
+    if phase in {"availability", "shop", "review"} and politely_declines(value):
+        return "review" if phase == "shop" else "decline"
     if phase == "availability":
         if value.endswith(("?", "？")):
             return None
@@ -420,14 +512,16 @@ def explicit_control(text, phase, retailer_name=None):
     if re.search(r"\b(do not confirm|don't confirm|not yet|do not order|don't order)\b|कन्फर्म मत|ऑर्डर (?:करू|नोंदवू) नका"
                  r"|\b(?:do not|don't|never) (?:change|correct|update|set|revise|replace)\b|बदलू नका", value):
         return "reject"
+    if phase == "review" and is_order_confirmation(value, allow_order_done=True):
+        return "confirm"
+    if phase in {"shop", "review"} and finished_shopping(value):
+        return "review"
     if phase in {"shop", "review"} and not LAST_PURCHASE_QUESTION.search(value) and re.search(
         r"\b(?:what(?:'s| is) in (?:my |the )?(?:order|cart)|(?:sum up|sum of|some of) (?:my |the )?order|"
         r"(?:order|cart) so far|what (?:have i|did i) (?:ordered|order|add)|(?:tell|show) me my order|mera order bata(?:o)?)\b"
         r"|(?:अभी तक|ऑर्डर में|कार्ट में).*(?:क्या|बताइए|बताइये)|कुल कितना|ऑर्डरमध्ये काय आहे|आत्तापर्यंत काय घेतलं", value,
     ):
         return "cart_summary"
-    if phase == "review" and is_order_confirmation(value):
-        return "confirm"
     if phase == "identity" and is_affirmative(value):
         return "identity_yes"
     if phase == "identity" and (
@@ -440,7 +534,7 @@ def explicit_control(text, phase, retailer_name=None):
                                          r"|(?:no thanks )?(?:i'm|we're|we are) stocked up)", acknowledgement(value)):
         return {"identity": "wrong_person", "review": "reject"}.get(phase, "decline")
     if re.search(r"\bread(?:[- ]back| (?:it|(?:(?:my|the|this|that|our) )?(?:order|cart)) back)\b"
-                 r"|\b(summari[sz]e|that's all|all set|review|finish)\b"
+                 r"|\b(summari[sz]e|review|finish)\b"
                  r"|(?:ऑर्डर|आर्डर|order) (?:सुनाओ|सुनाइए|सुनाइये|पढ़ो)|பட்டியலை படி"
                  r"|(?:ஆர்டரைச்?|order\s+ஐ) (?:சொல்லுங்(?:கள்|க)|சோலுங்கா|solve-ங்க)"
                  r"|(?:ऑर्डर|order)(?: पुन्हा|ची यादी)? (?:वाचून (?:सांगा|दाखवा)|ऐकवा|सांगा)", value):
@@ -461,11 +555,20 @@ def quantity_replacement(text):
     if BOX_RE.search(wording) or len(set(re.findall(r"\bp\d{3}\b", wording))) > 1:
         return None
     wording = acknowledgement(re.sub(r"\bp\d{3}\b", " ", PACK_RE.sub(" ", wording)))
+    if INVALID_COUNT.search(wording):
+        return None
+    wording = re.sub(r"^(?:(?:जी|ठीक है) )?एक काम (?:कीजिए|कीजिये) ", "", wording)
     if change := FROM_TO_QUANTITY.search(wording):
         old = change["old"] or change["previous"]
         new = change["new"] or change["requested"]
     else:
         counts = list(QUANTITY_RE.finditer(wording))
+        if len(counts) == 3 and counts[1][0] == "নয়":
+            # In a count correction this Bengali word can mean "not" between
+            # two quantities. It remains the number nine in a normal order.
+            unit = wording[counts[0].end():counts[1].start()].strip()
+            if not unit or re.fullmatch(COUNT_UNIT, unit):
+                counts = [counts[0], counts[2]]
         if len(counts) != 2:
             return None
         first, second = counts
@@ -519,6 +622,18 @@ def catalog_candidates(text, products, *, match_pack=True):
     return names
 
 
+def stock_pack_candidates(text, products, stock_scope):
+    """Resolve a bare pack size against the last named inventory answer."""
+    if not stock_scope or catalog_candidates(text, products, match_pack=False):
+        return []
+    pack = PACK_RE.search(speech_text(text))
+    if not pack:
+        return []
+    size = pack_key(*pack.groups())
+    return [products[sku] for sku in stock_scope
+            if (match := PACK_RE.fullmatch(products[sku]["pack"].casefold())) and pack_key(*match.groups()) == size]
+
+
 def replacement_candidates(text, products, cart, previous):
     named = catalog_candidates(text, products)
     if len(named) == 1:
@@ -534,7 +649,9 @@ def replacement_candidates(text, products, cart, previous):
 
 def shelf_report(text, products, focus=None):
     """Parse an explicit retailer-owned stock statement, with no catalogue guesses."""
-    if "?" in normalize(text) or not (report := SHELF_REPORT.fullmatch(acknowledgement(speech_text(text)))):
+    wording = acknowledgement(speech_text(text))
+    report = SHELF_REPORT.fullmatch(wording) or regional.SHELF_REPORT.fullmatch(wording)
+    if "?" in normalize(text) or not report:
         return None
     details = next(value for value in report.groups() if value is not None)
     candidates = catalog_candidates(details, products)
@@ -547,15 +664,17 @@ def shelf_report(text, products, focus=None):
         sku = None
     rest = re.sub(r"\bp\d{3}\b", "", PACK_RE.sub("", details))
     counts = QUANTITY_RE.findall(re.sub(r"\bzero\b", "0", rest))
-    if len(counts) != 1 or re.search(r"-\s*\d", rest):
+    if len(counts) != 1 or INVALID_COUNT.search(rest):
         return sku, None
     token = counts[0]
     quantity = int(token) if token.isdecimal() else NUMBER_WORDS[token]
     return sku, quantity if 0 <= quantity <= 10000 else None
 
 
-def local_turn(text, phase, products, focus=None, pending=None, *, retailer_name=None, cart=None, stock_browsing=False):
-    turn = _local_turn(text, phase, products, focus, pending, retailer_name=retailer_name, cart=cart, stock_browsing=stock_browsing)
+def local_turn(text, phase, products, focus=None, pending=None, *, retailer_name=None, cart=None,
+               stock_browsing=False, stock_scope=()):
+    turn = _local_turn(text, phase, products, focus, pending, retailer_name=retailer_name, cart=cart,
+                       stock_browsing=stock_browsing, stock_scope=stock_scope)
     unresolved = turn.intent == "clarify" or turn.intent == "edit" and not any(line.sku for line in turn.lines)
     if phase == "review" and unresolved and unclear_confirmation_reply(text):
         # Stay on the read-back: the engine re-asks "place this order? yes or no" because the
@@ -564,18 +683,22 @@ def local_turn(text, phase, products, focus=None, pending=None, *, retailer_name
     return turn
 
 
-def _local_turn(text, phase, products, focus=None, pending=None, *, retailer_name=None, cart=None, stock_browsing=False):
+def _local_turn(text, phase, products, focus=None, pending=None, *, retailer_name=None, cart=None,
+                stock_browsing=False, stock_scope=()):
     value = normalize(text)
     control = explicit_control(value, phase, retailer_name)
     phrase = acknowledgement(text)
     if (phase in {"shop", "review"} and "?" not in value and
-            (SKIP_ITEM.fullmatch(phrase) or pending and pending["kind"] in OFFER_KINDS and ITEM_DECLINE.fullmatch(phrase))):
+            (SKIP_ITEM.fullmatch(phrase) or pending and pending["kind"] in OFFER_KINDS
+             and (ITEM_DECLINE.fullmatch(phrase) or regional.NO.fullmatch(phrase)))):
         return Turn(intent="reject")
     if control:
         return Turn(intent=control)
-    for keyword, code in (("english", "en-IN"), ("hindi", "hi-IN"), ("tamil", "ta-IN"), ("marathi", "mr-IN")):
-        if re.search(rf"\b(?:speak|switch|in)\s+(?:to\s+)?{keyword}\b", value):
+    for keyword, code in LANGUAGE_NAMES.items():
+        if re.search(rf"\b(?:speak|switch|in)\s+(?:to\s+)?{re.escape(keyword)}(?!\w)", value):
             return Turn(intent="switch", language=code)
+    if switch := regional.SWITCH_REQUEST.search(value):
+        return Turn(intent="switch", language=regional.SWITCH_LOCALE[switch[0].split()[0]])
     for keyword, code in (("इंग्लिश|अंग्रेज़ी|अंग्रेजी|english", "en-IN"), ("हिंदी|हिन्दी|hindi", "hi-IN"),
                           ("तमिल|tamil", "ta-IN")):
         if re.search(rf"(?:{keyword})\s+(?:में|mein|me)\s+(?:बात|बोल|कह|बताइ|baat|bol)", value):
@@ -595,17 +718,23 @@ def _local_turn(text, phase, products, focus=None, pending=None, *, retailer_nam
         return Turn(intent="wait")
     if phase in {"shop", "review"} and shelf_report(text, products, focus) is not None:
         return Turn(intent="shelf_stock")
-    if phase in {"shop", "review"} and LARGER_PACK.search(value) and not explicit_order_request(text):
+    if (phase in {"shop", "review"} and (LARGER_PACK.search(value) or regional.LARGER_PACK.search(value))
+            and not explicit_order_request(text)):
         return Turn(intent="upsell")
     if re.search(r"\b(recommend|suggest|refill|replenish|what should i (?:stock|restock|order))\b"
                  r"|क्या मंगवाऊँ|क्या मंगवाएं|क्या लेना चाहिए|என்ன வாங்கலாம்|काय मागवू|काय सुचवाल", value):
         return Turn(intent="recommend")
-    last_purchase = bool(LAST_PURCHASE_QUESTION.search(value))
+    last_purchase = bool(LAST_PURCHASE_QUESTION.search(value) or regional.LAST_PURCHASE.search(value))
     price = bool(re.search(r"\b(price|cost|how much|rate|mrp)\b|(?:बिलिंग|कितने) रेट|रेट क्या|कितने का|விலை"
-                           r"|किंमत|कितीला|किती रुपयांना|(?:भाव|दर|रेट) किती", value))
+                           r"|किंमत|कितीला|किती रुपयांना|(?:भाव|दर|रेट) किती", value)
+                 or regional.PRICE_QUESTION.search(value))
     if phase == "identity":
         return Turn()
-    stock_list = "stock_more" if STOCK_MORE.search(value) else "stock_overview" if STOCK_OVERVIEW.search(value) else None
+    stock_list = None
+    if STOCK_MORE.search(value) or regional.MORE_STOCK.search(value):
+        stock_list = "stock_more"
+    elif STOCK_OVERVIEW.search(value) or regional.STOCK_QUESTION.search(value):
+        stock_list = "stock_overview"
     if stock_list and not (price or last_purchase or catalog_candidates(text, products, match_pack=False)):
         return Turn(intent=stock_list)
     stock = stock_list or STOCK_QUESTION.search(value)
@@ -621,7 +750,7 @@ def _local_turn(text, phase, products, focus=None, pending=None, *, retailer_nam
         if is_order_confirmation(text):
             return Turn(intent="review")
     if phase == "shop" and (not pending or pending["kind"] in OFFER_KINDS):
-        if cart and (FINISHED_SHOPPING.fullmatch(phrase) or re.fullmatch(
+        if cart and (re.fullmatch(
                 r"(?:please )?(?:confirm|place|submit) (?:my|the|this) order", phrase)
                 or "ऑर्डर" in phrase and MARATHI_ORDER_CONFIRMATION.fullmatch(phrase) and is_order_confirmation(text)):
             return Turn(intent="review")
@@ -655,7 +784,7 @@ def _local_turn(text, phase, products, focus=None, pending=None, *, retailer_nam
                 if inquiry:
                     return Turn(intent=inquiry, lines=[LineIntent(sku=matches[0], evidence=text)])
                 remainder = acknowledgement(PACK_RE.sub("", speech_text(text)))
-                remainder = re.sub(r"(?:\s+of(?: the)?|\s+के)$", "", remainder)
+                remainder = re.sub(r"^के\s+|(?:\s+of(?: the)?|\s+के)$", "", remainder)
                 count = COUNT_ONLY.fullmatch(remainder)
                 quantity = pending.get("quantity")
                 if count:
@@ -671,7 +800,7 @@ def _local_turn(text, phase, products, focus=None, pending=None, *, retailer_nam
             and not QUANTITY_RE.search(PACK_RE.sub("", re.sub(r"\bp\d{3}\b", "", speech_text(text))))):
         inquiry = previous_inquiry
     if inquiry:
-        matches = catalog_candidates(text, products)
+        matches = catalog_candidates(text, products) or stock_pack_candidates(text, products, stock_scope)
         if len(matches) == 1:
             sku = matches[0]["id"]
         else:
@@ -699,11 +828,14 @@ def _local_turn(text, phase, products, focus=None, pending=None, *, retailer_nam
         return Turn(intent="edit", lines=[LineIntent(
             sku=pending["sku"], quantity=pending["quantity"], evidence=text,
         )])
-    chunks = re.split(r"\band\b|(?<!\S)(?:और|आणि)(?!\S)|,(?=\s*(?:\d+\s+)?[Pp]\d{3}\b)", text, flags=re.IGNORECASE)
+    chunks = re.split(r"\band\b|(?<!\S)(?:और|आणि|અને|మరియు|ಮತ್ತು|এবং)(?!\S)|,(?=\s*(?:\d+\s+)?[Pp]\d{3}\b)",
+                      text, flags=re.IGNORECASE)
     lines = []
     for chunk in filter(str.strip, chunks):
         normalized = speech_text(chunk)
         matches = catalog_candidates(chunk, products)
+        if not pending and not removal_requested(chunk):
+            matches = matches or stock_pack_candidates(chunk, products, stock_scope)
         if conflicting_product(chunk):
             lines.append(LineIntent(evidence=chunk))
             continue
@@ -727,7 +859,9 @@ def _local_turn(text, phase, products, focus=None, pending=None, *, retailer_nam
         if not matches and current_sku and not PACK_RE.search(normalized) and not catalog_candidates(chunk, products, match_pack=False):
             count_request = COUNT_REQUEST.fullmatch(acknowledgement(chunk))
             if (QUANTITY_CORRECTION.search(normalized)
-                    or re.search(r"\b(?:change it|of (?:that|it)|repeat|same as last time)\b|उसी|उसके|वही|और पीस|त्याचे|त्याच्या|आणखी", normalized)
+                    or re.search(r"\b(?:change it|of (?:that|it)|repeat|same as last time)\b|उसी|उसके|वही|और पीस|त्याचे|त्याच्या|आणखी",
+                                 normalized)
+                    or re.search(regional.RETAILER_REFERENCE, normalized)
                     or count_request and COUNT_ONLY.fullmatch(count_request[1])):
                 matches = [products[current_sku]]
         if len(matches) > 1 and cart and QUANTITY_CORRECTION.search(normalized) and not PACK_RE.search(normalized):
@@ -749,12 +883,12 @@ def _local_turn(text, phase, products, focus=None, pending=None, *, retailer_nam
         qty_text = re.sub(r"\bp\d{3}\b", "", PACK_RE.sub("", normalized))
         if correction := QUANTITY_CORRECTION.search(qty_text):
             qty_text = qty_text[correction.end():]
-        quantities = re.findall(r"\b\d+\b", qty_text)
-        qty = int(quantities[-1]) if quantities and 0 < int(quantities[-1]) <= 10000 else None
-        if qty is None:
-            spoken_numbers = [NUMBER_WORDS[token[0]] for token in QUANTITY_RE.finditer(HINDI_COMMAND_DO.sub("", qty_text))
-                              if token[0] in NUMBER_WORDS]
-            qty = spoken_numbers[-1] if spoken_numbers else None
+        quantities = QUANTITY_RE.findall(HINDI_COMMAND_DO.sub("", qty_text))
+        qty = None
+        if len(quantities) == 1 and not INVALID_COUNT.search(qty_text):
+            count = quantities[0]
+            value = int(count) if count.isdecimal() else NUMBER_WORDS[count]
+            qty = value if 0 < value <= 10000 else None
         pack = PACK_RE.search(normalized)
         if not matches and pack and pack_key(*pack.groups())[1] == "ml":
             named = catalog_candidates(chunk, products, match_pack=False)

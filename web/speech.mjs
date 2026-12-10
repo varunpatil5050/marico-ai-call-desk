@@ -7,6 +7,13 @@ export function preferredSpeechTransport(requested) {
   return requested === "stream" ? "stream" : "wav";
 }
 
+export function playbackFrameOffset(completedAt, captureEnd) {
+  const frameSeconds = MAX_FRAME_BYTES / (2 * SAMPLE_RATE);
+  if (!Number.isFinite(captureEnd)) return frameSeconds;
+  if (captureEnd < completedAt) return null;
+  return Math.max(0, frameSeconds - (captureEnd - completedAt));
+}
+
 export async function* speechFrames(body) {
   if (!body) throw new Error(INCOMPLETE);
   const reader = body.getReader();

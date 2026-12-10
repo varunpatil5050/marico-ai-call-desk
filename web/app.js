@@ -1,8 +1,8 @@
-import { SpeechPlayback, preferredSpeechTransport, speechFrames } from "./speech.mjs?v=9";
+import { SpeechPlayback, playbackFrameOffset, preferredSpeechTransport, speechFrames } from "./speech.mjs?v=10";
 
 const el = (id) => document.getElementById(id);
 const launch = new URLSearchParams(location.search);
-const device = { socket: null, source: null, stream: null, context: null, player: null, loading: null };
+const device = { socket: null, source: null, stream: null, context: null, player: null, loading: null, playbackMarker: null };
 const ui = { data: null, current: null, token: "", pending: false, seenAudio: new Set(), voiceTiming: null, activity: null,
   queue: null, queueRequest: 0, ringTimer: null, historyBefore: null, historyRequest: 0 };
 const fixtures = [
@@ -18,9 +18,9 @@ const orderDate = new Intl.DateTimeFormat("en-IN", {
 });
 const words = (value) => value.replaceAll("_", " ").replace(/^./, (letter) => letter.toUpperCase());
 const queueReasons = {
-  callback_due: "Callback due", eligible: "In calling window", do_not_call: "Do not call",
+  callback_due: "Callback due", do_not_call: "Do not call",
   call_in_progress: "Call in progress", outside_window: "Outside calling window",
-  unsupported_voice_language: "Language unavailable in voice mode", no_in_stock_replenishment: "No in-stock refill due",
+  unsupported_voice_language: "Language unavailable in voice mode",
 };
 const deliveryReasons = {
   ACK_PENDING: "Waiting for the distributor’s acknowledgement.",
@@ -94,35 +94,39 @@ function callbackDue(item) {
     && item.callback_start_ist <= now && now < item.callback_end_ist);
 }
 
-function renderQueue() {
-  const next = ui.queue?.next;
-  const button = el("dial-next");
-  button.disabled = !next || ui.pending || ["active", "ringing"].includes(ui.current?.status);
-  button.textContent = next ? `${next.callback_id ? "Call back" : "Call next"} · ${next.id}` : "Call next";
-  el("queue-count").textContent = ui.queue ? `${ui.queue.eligible_count} eligible at the selected time` : "";
+function canDial() {
+  return Boolean(ui.data?.providers.voice_configured)
+    && !ui.pending && !["active", "ringing"].includes(ui.current?.status);
+}
+
+function renderDialControls() {
+  const dialEnabled = canDial();
+  el("dial").disabled = !dialEnabled;
+  for (const callback of el("activity").querySelectorAll("[data-callback-dial]")) {
+    callback.disabled = !dialEnabled;
+  }
   const selected = ui.queue?.retailers.find((item) => item.id === el("retailer").value);
-  el("queue-reason").textContent = selected ? queueReasons[selected.reason] : "";
-  const points = selected?.priority_points;
-  el("queue-score").textContent = points && !selected.blocked
-    ? `Priority ${selected.score} · Urgency ${points.urgency.toFixed(1)}/50 · Value ${points.value.toFixed(1)}/35 · Stock ${points.coverage.toFixed(1)}/15`
-    : "";
+  const warning = el("queue-reason");
+  warning.textContent = queueReasons[selected?.reason] ?? "";
+  warning.hidden = !warning.textContent;
+  warning.classList.toggle("call-warning", ["do_not_call", "outside_window", "unsupported_voice_language"].includes(selected?.reason));
 }
 
 async function refreshQueue() {
   const sequence = ++ui.queueRequest;
   ui.queue = null;
-  renderQueue();
+  renderDialControls();
   const simulated_date = el("call-day").value;
   const simulated_time = el("clock").value;
   if (!simulated_date || !simulated_time) return;
-  const params = new URLSearchParams({ simulated_date, simulated_time, mode: el("mode").value });
+  const params = new URLSearchParams({ simulated_date, simulated_time, mode: "voice" });
   try {
     const queue = await request(`/api/queue?${params}`);
     if (sequence === ui.queueRequest) ui.queue = queue;
   } catch {
     // The manual dial remains available when the queue could not be loaded.
   }
-  if (sequence === ui.queueRequest) renderQueue();
+  if (sequence === ui.queueRequest) renderDialControls();
 }
 
 function renderActivity(data) {
@@ -146,7 +150,8 @@ function renderActivity(data) {
     if (callbackDue(item)) {
       const dial = node("button", "Simulate callback", "secondary");
       dial.type = "button";
-      dial.disabled = ["active", "ringing"].includes(ui.current?.status);
+      dial.dataset.callbackDial = "";
+      dial.disabled = !canDial();
       dial.addEventListener("click", () => run(() => dialCall(item.id, item.retailer)));
       row.append(dial);
     } else {
@@ -248,19 +253,15 @@ function view(call) {
       }
     }, Math.max(500, call.ring_seconds_remaining * 1000 + 100));
   }
-  renderQueue();
+  renderDialControls();
   const status = el("state");
   status.textContent = words(call.status);
   status.className = `pill ${["blocked", "outside_window", "interrupted", "no_answer"].includes(call.status) ? "alert" : ""}`;
-  const mode = { text: "Typed simulation", ai_text: "AI text rehearsal", voice: "Live microphone" }[call.mode];
-  el("call-meta").textContent = `${call.retailer.name} · ${call.language} · ${mode}`;
+  el("call-meta").textContent = `${call.retailer.name} · ${call.language}`;
   el("distributor").textContent = `${call.retailer.distributor} · ${call.retailer.id}`;
   el("revision").textContent = `Cart revision ${call.revision}`;
   el("answer-actions").hidden = call.status !== "ringing";
-  el("typed").hidden = call.status !== "active" || call.mode === "voice";
-  el("examples").hidden = el("typed").hidden;
-  el("voice-actions").hidden = call.status !== "active" || call.mode !== "voice";
-  el("dial").disabled = ui.pending || ["active", "ringing"].includes(call.status);
+  el("voice-actions").hidden = call.status !== "active";
   if (call.messages.length) {
     const transcript = el("transcript");
     transcript.replaceChildren(...call.messages.map((message) => {
@@ -272,7 +273,7 @@ function view(call) {
     }));
     transcript.scrollTop = transcript.scrollHeight;
   } else {
-    el("transcript").replaceChildren(node("p", "Call transcript will appear here.", "empty"));
+    el("transcript").replaceChildren(node("p", "Call transcript will appear here.", "empty transcript-empty"));
   }
   el("lines").replaceChildren(...call.lines.map((line) => {
     const row = node("div", "", "line");
@@ -281,14 +282,14 @@ function view(call) {
     row.append(detail, node("strong", currency(line.quantity * line.billing_price_paise)));
     return row;
   }));
-  if (!call.lines.length) el("lines").append(node("p", "The cart is empty.", "empty"));
+  if (!call.lines.length) el("lines").append(node("p", "The cart is empty.", "empty cart-empty"));
   el("total").textContent = currency(call.lines.reduce((sum, line) => sum + line.quantity * line.billing_price_paise, 0));
   el("cart-state").textContent = call.order ? words(call.order.integration_status) : call.offer
-    ? (call.mode === "voice" && !call.offer.played ? "Read-back in progress" : "Ready to confirm") : "Draft";
+    ? (call.offer.played ? "Ready to confirm" : "Read-back in progress") : "Draft";
   const receipt = call.order?.receipt;
   el("receipt").textContent = receipt ? `Simulated receipt ${receipt}` :
     deliveryReasons[call.order?.integration_reason] ?? (call.order ? "Waiting for distributor acknowledgement." : "");
-  el("confirmation-hint").hidden = call.mode !== "voice" || !call.offer || Boolean(call.order);
+  el("confirmation-hint").hidden = !call.offer || Boolean(call.order);
   if (!el("confirmation-hint").hidden) {
     el("confirmation-hint").textContent = call.offer.played ? "You can confirm now." : "Wait for the full read-back before confirming.";
   }
@@ -313,27 +314,6 @@ function view(call) {
     const item = node("li");
     item.append(node("code", event.code), node("span", event.detail));
     return item;
-  }));
-  updateExamples(call);
-}
-
-function updateExamples(call) {
-  let examples = ["yes", "call me back after 5"];
-  if (call.phase === "shop") {
-    examples = [
-      ({ R064: "15 P001", R041: "5 P002" })[call.retailer.id] ?? "15 P001 and 10 P006",
-      "I have 3 Parachute 500 ml left", "10 litres Saffola Gold", "read back", "call me back after 5",
-    ];
-  }
-  if (call.phase === "review") examples = ["yes", "make it 15", "read back"];
-  el("suggestions").replaceChildren(...examples.map((example) => {
-    const button = node("button", example, "secondary");
-    button.type = "button";
-    button.addEventListener("click", () => {
-      el("message").value = example;
-      el("message").focus();
-    });
-    return button;
   }));
 }
 
@@ -385,6 +365,7 @@ function stopVoice() {
   stopAudio();
   device.socket?.close();
   device.socket = null;
+  device.playbackMarker = null;
   stopCapture();
   el("retry-audio").hidden = true;
 }
@@ -405,7 +386,7 @@ async function speak(reply, useWav = false) {
   let playStarted;
 
   function marker(event) {
-    if (device.socket?.readyState === WebSocket.OPEN) device.socket.send(JSON.stringify({ event, generation }));
+    device.playbackMarker?.(event, generation);
   }
 
   function started() {
@@ -519,6 +500,16 @@ async function connectVoice() {
   }
   device.source = source;
   let ready = false;
+  let pausedLanguage = null;
+  let playbackEnd = null;
+  device.playbackMarker = (event, generation) => {
+    if (socket.readyState !== WebSocket.OPEN) return;
+    if (event === "played" && ui.current?.status === "active") {
+      playbackEnd = { generation, completedAt: context.currentTime };
+    } else {
+      socket.send(JSON.stringify({ event, generation }));
+    }
+  };
   let disconnectMessage = "The microphone session disconnected. Start another call to retry.";
   worklet.port.onmessage = ({ data }) => {
     if (!ready || socket.readyState !== WebSocket.OPEN) return;
@@ -531,6 +522,14 @@ async function connectVoice() {
     }
     const sentAt = performance.now();
     captureTimes.push(Number.isFinite(data.captureEnd) ? sentAt - (context.currentTime - data.captureEnd) * 1000 : undefined);
+    if (playbackEnd) {
+      const offset = playbackFrameOffset(playbackEnd.completedAt, data.captureEnd);
+      // Send the fence before the microphone frame that contains it.
+      if (offset !== null) {
+        socket.send(JSON.stringify({ event: "played", generation: playbackEnd.generation, next_frame_offset_s: offset }));
+        playbackEnd = null;
+      }
+    }
     socket.send(pcm);
   };
   source.connect(worklet);
@@ -542,6 +541,10 @@ async function connectVoice() {
       if (event.event === "ready") {
         el("recognition-language").value = event.recognition_language;
         el("recognition-language").disabled = false;
+        if (pausedLanguage && pausedLanguage !== event.recognition_language) {
+          socket.send(JSON.stringify({ event: "recognition_language", language: pausedLanguage }));
+        }
+        pausedLanguage = null;
       }
       el("interim").textContent = "";
       el("listening").textContent = "Listening";
@@ -588,6 +591,16 @@ async function connectVoice() {
     } else if (event.event === "recognition_language") {
       el("recognition-language").value = event.language;
       el("listening").textContent = "Listening";
+    } else if (event.event === "speech_reconnecting") {
+      ready = false;
+      playbackEnd = null;
+      captureTimes.length = 0;
+      stopAudio();
+      pausedLanguage = el("recognition-language").value;
+      el("recognition-language").disabled = true;
+      el("interim").textContent = "";
+      el("listening").textContent = "Reconnecting speech recognition…";
+      socket.send("audio_paused");
     } else if (event.event === "voice_error") {
       disconnectMessage = event.message;
       notice(disconnectMessage);
@@ -633,15 +646,14 @@ async function run(action) {
     notice(error.message);
   } finally {
     ui.pending = false;
-    el("dial").disabled = !ui.data || ["active", "ringing"].includes(ui.current?.status);
-    renderQueue();
+    renderDialControls();
   }
 }
 
 el("retailer").addEventListener("change", () => retailerChanged());
 el("history-retailer").addEventListener("change", () => void refreshOrderHistory());
 el("history-more").addEventListener("click", () => void refreshOrderHistory(true));
-for (const control of ["clock", "call-day", "mode"]) {
+for (const control of ["clock", "call-day"]) {
   el(control).addEventListener("change", () => {
     if (ui.activity) renderActivity(ui.activity);
     void refreshQueue();
@@ -656,7 +668,7 @@ async function dialCall(callbackId = null, retailerId = el("retailer").value) {
   stopVoice();
   ui.seenAudio.clear();
   const call = await request("/api/calls", {
-    retailer_id: retailerId, mode: el("mode").value, simulated_time: el("clock").value,
+    retailer_id: retailerId, mode: "voice", simulated_time: el("clock").value,
     simulated_date: el("call-day").value, callback_id: callbackId,
   });
   ui.voiceTiming = null;
@@ -668,13 +680,10 @@ async function dialCall(callbackId = null, retailerId = el("retailer").value) {
   await refreshActivity();
 }
 el("dial").addEventListener("click", () => run(() => dialCall()));
-el("dial-next").addEventListener("click", () => run(async () => {
-  if (ui.queue?.next) await dialCall(ui.queue.next.callback_id, ui.queue.next.id);
-}));
 el("answer").addEventListener("click", () => run(async () => {
   const call = await request(`${currentPath()}/answer`, {});
   view(call);
-  if (call.mode === "voice" && call.status === "active") {
+  if (call.status === "active") {
     try {
       await connectVoice();
     } catch (error) {
@@ -691,23 +700,6 @@ for (const button of ["decline", "hangup"]) {
     await refreshActivity();
   }));
 }
-el("typed").addEventListener("submit", (event) => {
-  event.preventDefault();
-  run(async () => {
-    const input = el("message");
-    const call = await request(`${currentPath()}/turn`, { text: input.value, turn_id: crypto.randomUUID() });
-    input.value = "";
-    view(call);
-    if (call.offer?.generation && !call.offer.played) {
-      await request(`${currentPath()}/readback-shown`, { generation: call.offer.generation });
-    }
-    if (call.order) await waitForReceipt(call.id);
-    else {
-      await refreshActivity();
-      if (call.status === "active") input.focus();
-    }
-  });
-});
 el("retry-audio").addEventListener("click", () => speak(ui.current?.reply, true));
 el("refresh").addEventListener("click", () => run(async () => {
   const call = ui.current;
@@ -765,23 +757,17 @@ window.addEventListener("pagehide", () => {
 run(async () => {
   ui.data = await request("/api/bootstrap");
   el("call-day").value = ui.data.simulated_date ?? new Date().toISOString().slice(0, 10);
-  el("snapshot").textContent = `Stock snapshot · ${ui.data.snapshot}`;
   const voice = ui.data.providers.voice_configured;
   const profile = ui.data.distributor_profile;
   if (profile && profile !== "normal") {
     el("delivery-profile").textContent = `Distributor simulation · ${profile.replaceAll("_", " ")}`;
     el("delivery-profile").hidden = false;
   }
-  el("provider").textContent = ui.data.providers.openai_configured
-    ? (voice ? "OpenAI configured · Sarvam voice" : "OpenAI text configured")
-    : (voice ? "Voice keys configured" : "Typed simulator available");
-  el("mode").querySelector('[value="voice"]').disabled = !voice;
-  el("mode").querySelector('[value="ai_text"]').disabled = !ui.data.providers.conversation_configured;
-  if (voice && launch.get("mode") === "voice") {
-    el("mode").value = "voice";
-  }
-  el("mode").disabled = false;
-  el("retailer").replaceChildren(...ui.data.retailers.map((retailer) => {
+  el("provider").textContent = voice ? "Live microphone" : "Microphone setup required";
+  el("provider").className = `pill ${voice ? "live" : "alert"}`;
+  el("voice-setup").hidden = voice;
+  const retailers = [...ui.data.retailers].sort((left, right) => left.id.localeCompare(right.id));
+  el("retailer").replaceChildren(...retailers.map((retailer) => {
     const option = node("option", `${retailer.id} · ${retailer.name}`);
     option.value = retailer.id;
     return option;
@@ -797,7 +783,7 @@ run(async () => {
   const retailer = launch.get("retailer");
   selectRetailer(ui.data.retailers.some((item) => item.id === retailer) ? retailer : "R003");
   const historyRetailer = el("history-retailer");
-  for (const retailer of [...ui.data.retailers].sort((left, right) => left.id.localeCompare(right.id))) {
+  for (const retailer of retailers) {
     const option = node("option", `${retailer.id} · ${retailer.name}`);
     option.value = retailer.id;
     historyRetailer.append(option);

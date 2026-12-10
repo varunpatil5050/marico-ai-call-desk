@@ -10,17 +10,19 @@ from time import monotonic
 from zoneinfo import ZoneInfo
 
 from .interpret import (
-    BOX_RE, FINISHED_SHOPPING, INQUIRY_INTENTS, OFFER_KINDS, PACK_RE, QUANTITY_CORRECTION, STOCK_LIST_INTENTS, STOCK_OFFER_KINDS,
+    BOX_RE, INQUIRY_INTENTS, OFFER_KINDS, PACK_RE, QUANTITY_CORRECTION, STOCK_LIST_INTENTS, STOCK_OFFER_KINDS,
     SUGGESTION_KINDS, LineIntent, Turn, accepts_stock_offer, accepts_suggestion, acknowledgement,
-    call_question, callback_preference, carton_quantity,
-    catalog_candidates, conflicting_product, contains_number, explicit_control, is_order_confirmation, normalize,
-    pack_key, quantity_replacement, removal_requested, replacement_candidates, shelf_report, speech_text,
+    call_question, callback_days, callback_preference, carton_quantity,
+    catalog_candidates, conflicting_product, contains_number, explicit_control, finished_shopping, is_affirmative, is_negative,
+    is_order_confirmation, normalize, pack_key, politely_declines, quantity_replacement, removal_requested, replacement_candidates,
+    shelf_report, speech_text, stock_pack_candidates,
 )
 from .marathi import MARATHI_COPY
+from .locales import LANGUAGES, REGIONAL_UNIT
+from .regional_copy import REGIONAL_COPY
 from .store import PriceChanged, QuoteExpired, RuleViolation, identifier
 
 
-LANGUAGES = {"Hindi": "hi-IN", "Tamil": "ta-IN", "English": "en-IN", "Marathi": "mr-IN"}
 IST = ZoneInfo("Asia/Kolkata")
 CALLBACK_OPERATING_HOURS = (time(10), time(19))
 RING_TIMEOUT_SECONDS = 45
@@ -50,6 +52,9 @@ COPY = {
     "review": ("Your order is {lines}. The billing total is {total} rupees. Should I place this order?",
                "आपका ऑर्डर है {lines}। कुल बिल {total} रुपये है। क्या मैं यही ऑर्डर कर दूँ?",
                "உங்கள் ஆர்டர் {lines}. மொத்தம் {total} ரூபாய். இந்த ஆர்டரை பதிவு செய்யலாமா?"),
+    "unfinished_skipped": ("I’ve left out the items we didn’t finish adding.",
+                           "अधूरी जानकारी वाला सामान शामिल नहीं किया है।",
+                           "சேர்த்து முடிக்காத பொருட்களை விட்டுவிட்டேன்."),
     "added": ("I’ve noted {lines}.", "ठीक है, {lines} लिख लिया।", "{lines} சேர்த்துவிட்டேன்."),
     "cart_summary": ("So far, you have {lines}. The total is {total} rupees.",
                      "अभी तक {lines}। कुल {total} रुपये हैं।",
@@ -66,9 +71,9 @@ COPY = {
     "confirm_again": ("Should I place that order? Please say yes or no.",
                       "क्या यही ऑर्डर लगा दूँ? हाँ या नहीं बताइए।",
                       "இந்த ஆர்டரை பதிவு செய்யலாமா? ஆம் அல்லது இல்லை என்று சொல்லுங்கள்."),
-    "confirmed": ("Your order was confirmed. Your reference ends in {reference}. Thank you.",
-                  "ऑर्डर की पुष्टि हो गई। आपके ऑर्डर का नंबर {reference} पर खत्म होता है। धन्यवाद।",
-                  "ஆர்டர் உறுதியானது. உங்கள் ஆர்டர் எண் {reference} என முடிகிறது. நன்றி."),
+    "confirmed": ("Your order is confirmed. We’ll send it to your distributor. Your reference ends in {reference}. Thank you.",
+                  "ऑर्डर पक्का हो गया है। अब इसे आपके डिस्ट्रिब्यूटर को भेजा जाएगा। ऑर्डर नंबर के आख़िरी अक्षर {reference} हैं। धन्यवाद।",
+                  "ஆர்டர் உறுதியானது. உங்கள் விநியோகஸ்தருக்கு அனுப்பப்படும். ஆர்டர் எண் {reference} என முடிகிறது. நன்றி."),
     "repeat_summary": ("I need to read the complete order again before taking your confirmation.",
                        "पुष्टि लेने से पहले मैं पूरा ऑर्डर फिर से पढ़ूँगा।",
                        "உறுதிப்படுத்துவதற்கு முன் முழு ஆர்டரையும் மீண்டும் படிக்க வேண்டும்."),
@@ -89,9 +94,12 @@ COPY = {
                             "{item} புரிந்தது. கூடுதலாக எத்தனை என்று மட்டும் சொல்லுங்கள், அல்லது இதைத் தவிர்க்கச் சொல்லுங்கள்."),
     "which_product": ("Which product are you asking about?", "आप किस प्रोडक्ट के बारे में पूछ रहे हैं?",
                       "எந்தப் பொருளைப் பற்றிக் கேட்கிறீர்கள்?"),
-    "repair_options": ("Let’s take one item at a time. You can also ask to speak to a sales representative.",
-                       "एक बार में एक प्रोडक्ट बता दीजिए। चाहें तो सेल्स प्रतिनिधि से बात करने को कह सकते हैं।",
-                       "ஒரு பொருளாகச் சொல்லுங்கள். விரும்பினால் விற்பனைப் பிரதிநிதியுடன் பேசக் கேட்கலாம்."),
+    "repair_options": ("Let’s take one item at a time. Which item do you need?",
+                       "एक बार में एक प्रोडक्ट बता दीजिए। कौन-सा चाहिए?",
+                       "ஒரு பொருளாகச் சொல்லுங்கள். எந்தப் பொருள் வேண்டும்?"),
+    "review_existing": ("Would you like me to read back the items already in your order?",
+                        "अभी तक जो सामान लिखा है, उसका ऑर्डर सुनाऊँ?",
+                        "இதுவரை சேர்த்த பொருட்களின் பட்டியலை வாசிக்கவா?"),
     "purpose": ("I’m Marico’s automated sales assistant. I can check stock, look up prices, or help with an order.",
                 "मैं Marico का AI सेल्स असिस्टेंट हूँ। स्टॉक, रेट या ऑर्डर में मदद कर सकता हूँ।",
                 "நான் Marico நிறுவனத்தின் தானியங்கி விற்பனை உதவியாளர். இருப்பு, விலை, ஆர்டருக்கு உதவ முடியும்."),
@@ -212,8 +220,8 @@ COPY = {
     "complaint": ("I’m sorry that happened. I’ve logged this for the distributor team.",
                   "इस परेशानी के लिए खेद है। मैंने distributor की टीम के लिए शिकायत दर्ज कर दी है।",
                   "நடந்ததற்கு வருந்துகிறேன். விநியோகஸ்தர் குழுவிடம் பதிவு செய்துள்ளேன்."),
-    "human": ("I’ve requested a follow-up from a sales representative.",
-              "मैंने sales representative से आपसे संपर्क करने का अनुरोध किया है।",
+    "human": ("I’ve logged a request for the sales team to follow up.",
+              "मैंने सेल्स टीम के लिए आपसे संपर्क करने का अनुरोध दर्ज किया है।",
               "விற்பனைப் பிரதிநிதி உங்களைத் தொடர்புகொள்ள கோரிக்கை பதிவு செய்தேன்."),
     "insight": ("I’ve noted that feedback. Thank you.", "मैंने आपकी बात दर्ज कर ली है। धन्यवाद।",
                 "உங்கள் கருத்தை பதிவு செய்தேன். நன்றி."),
@@ -242,7 +250,7 @@ def replenishment_target(history, cadence):
 
 def callback_slot(text, callback_time, relation, simulated_at, preferred_window):
     value = normalize(text)
-    days = re.findall(r"\b(today|tomorrow)\b", value)
+    days = callback_days(value)
     ambiguous_clock = re.search(r"\b(?:at|after|before) (?:[1-9]|1[0-2]):\d\d\b(?!\s*[ap]\.?\s*m\b)", value)
     if (not callback_time or simulated_at is None or len(days) != 1 or ambiguous_clock
             or re.search(r"\b(or|if|unless|maybe|next)\b", value)
@@ -304,6 +312,7 @@ class Call:
     recommended_skus: set = field(default_factory=set)
     shown_stock: set[str] = field(default_factory=set)
     stock_browsing: bool = False
+    stock_scope: tuple[str, ...] = ()
 
 
 class Engine:
@@ -396,7 +405,7 @@ class Engine:
         elif not start <= current < end:
             status = "outside_window"
         elif mode == "voice" and retailer["language"] not in LANGUAGES:
-            raise RuleViolation(f"Live microphone is unavailable for {retailer['language']}. Choose another retailer or use Typed simulator.")
+            raise RuleViolation(f"Live microphone is unavailable for {retailer['language']}. Choose another retailer.")
         call_id = identifier()
         status = self.store.dial(call_id, retailer_id, status, callback_id=callback_id,
                                  simulated_at=simulated_at.isoformat(timespec="seconds"))
@@ -425,6 +434,8 @@ class Engine:
     def _phrase(self, call, key, **fields):
         if call.language == "mr-IN":
             return MARATHI_COPY[key].format(**fields)
+        if call.language in REGIONAL_COPY:
+            return REGIONAL_COPY[call.language][key].format(**fields)
         column = {"en-IN": 0, "hi-IN": 1, "ta-IN": 2}[call.language]
         return COPY[key][column].format(**fields)
 
@@ -489,6 +500,19 @@ class Engine:
             if call.status == "active":
                 self._trace(call, "VOICE_ERROR", message)
 
+    def resume_voice(self, call):
+        with call.lock:
+            if call.status != "active":
+                return
+            self._trace(call, "VOICE_RECONNECTED", "Speech recognition resumed. The cart was retained.")
+            if call.phase == "review":
+                self._review(call)
+            else:
+                previous = next((message["text"] for message in reversed(call.messages)
+                                 if message["role"] == "agent"), None)
+                if previous:
+                    self._say(call, previous)
+
     def playback(self, call, generation):
         with call.lock:
             if call.offer and call.offer["generation"] == generation and call.status == "active":
@@ -539,11 +563,25 @@ class Engine:
     def line_description(lines, language):
         if language == "mr-IN":
             return ", ".join(f"{line['name']} {line['pack']} चे {line['quantity']} नग" for line in lines)
+        if language in REGIONAL_UNIT:
+            unit = REGIONAL_UNIT[language]
+            return ", ".join(f"{line['name']} {line['pack']}, {line['quantity']} {unit}" for line in lines)
         word = {"en-IN": "units of", "hi-IN": "पीस", "ta-IN": "பீஸ்"}[language]
         return ", ".join(f"{line['quantity']} {word} {line['name']} {line['pack']}" for line in lines)
 
-    def _review(self, call):
-        if call.pending and call.pending["kind"] in SUGGESTION_KINDS:
+    def _review(self, call, *, finished=False):
+        if finished and call.offer and call.offer["played"] and call.offer["expires_at"] > monotonic():
+            self._speak(call, "confirm_again")
+            return
+        self._invalidate(call)
+        skipped = False
+        if finished:
+            skipped = bool(call.remaining_edits or call.pending and call.pending["kind"] not in OFFER_KINDS | {"product_query"})
+            if call.pending or call.remaining_edits:
+                self._trace(call, "FINISHED_SHOPPING", "Only items already in the cart will be read back.")
+            call.pending = None
+            call.remaining_edits.clear()
+        elif call.pending and call.pending["kind"] in SUGGESTION_KINDS:
             call.pending = None
         if call.pending:
             if call.pending["kind"] == "unresolved":
@@ -556,10 +594,17 @@ class Engine:
             return
         lines = self._lines(call)
         if not lines:
-            self._speak(call, "empty")
+            if finished:
+                self.hangup(call, "declined")
+                self._speak(call, "decline")
+            else:
+                self._speak(call, "empty")
         else:
             total = sum(line["quantity"] * line["billing_price_paise"] for line in lines)
-            generation = self._speak(call, "review", lines=self.line_description(lines, call.language), total=amount(total))
+            summary = self._phrase(call, "review", lines=self.line_description(lines, call.language), total=amount(total))
+            if skipped:
+                summary = f"{self._phrase(call, 'unfinished_skipped')} {summary}"
+            generation = self._say(call, summary)
             call.offer = {"id": identifier(), "revision": call.revision, "total": total, "lines": lines,
                           "generation": generation, "played": False,
                           "expires_at": monotonic() + QUOTE_LIFETIME_SECONDS}
@@ -605,7 +650,16 @@ class Engine:
             self._speak(call, "gold_oats")
             return
         sku = turn.lines[0].sku if turn.lines else ""
+        named = catalog_candidates(text, self.data.products, match_pack=False)
         choices = catalog_candidates(text, self.data.products)
+        if turn.intent == "stock" and named:
+            call.stock_scope = tuple(product["id"] for product in choices)
+            if not choices:
+                # The brand is known, but the requested pack is not in its catalogue.
+                self._speak(call, "pack", choices=", ".join(f"{p['name']} {p['pack']}" for p in named))
+                return
+        if not named:
+            choices = stock_pack_candidates(text, self.data.products, call.stock_scope)
         if len(choices) > 1:
             if turn.intent == "stock":
                 self._stock_choices(call, choices)
@@ -683,6 +737,7 @@ class Engine:
         self._clear_stock_question(call)
         if not more:
             call.shown_stock.clear()
+            call.stock_scope = ()
         stock = self.store.balances(call.retailer["distributor"])
         available = [sku for sku, units in stock.items() if units > 0]
         if not available:
@@ -752,7 +807,10 @@ class Engine:
             else:
                 self._pending_question(call, turn, retry=True)
         elif call.clarification_attempts == 2:
-            self._speak(call, "pack_skip" if pending.get("kind") in {"catalog_pack", "pack_choices"} else "repair_options")
+            if call.cart:
+                self._speak(call, "review_existing")
+            else:
+                self._speak(call, "pack_skip" if pending.get("kind") in {"catalog_pack", "pack_choices"} else "repair_options")
         else:
             self._special(call, Turn(intent="human"), f"Could not resolve the retailer’s request. Last reply: {text}")
 
@@ -995,6 +1053,8 @@ class Engine:
                    if replacement else catalog_candidates(wording, self.data.products))
         product = self.data.products.get(edit.sku)
         pending = call.pending or {}
+        if not pending and not replacement:
+            options = options or stock_pack_candidates(wording, self.data.products, call.stock_scope)
         catalog_selection = (pending.get("kind") == "catalog_pack" and edit.sku in pending["skus"]
                              and PACK_RE.search(evidence))
         if edit.unit != "per_box" and (edit.unit == "boxes" or BOX_RE.search(evidence)):
@@ -1185,6 +1245,8 @@ class Engine:
             removals.append(self._phrase(call, "added", lines=self.line_description(changes, call.language)))
         if upsell:
             removals.append(upsell)
+        elif changes and not awaiting_reply and not call.pending and not call.remaining_edits:
+            removals.append(self._phrase(call, "anything_else"))
         if awaiting_reply:
             reply = " ".join([*removals, awaiting_reply])
             call.active_reply["text"] = reply
@@ -1201,7 +1263,7 @@ class Engine:
             raise RuleViolation("This turn ID was already used with different text.")
         return True
 
-    def turn(self, call, text, turn: Turn, turn_id, completed_offer_id=None):
+    def turn(self, call, text, turn: Turn, turn_id, completed_offer_id=None, *, playing_offer_id=None):
         with call.lock:
             if self.replayed_turn(call, turn_id, text) or call.status != "active":
                 return
@@ -1209,6 +1271,20 @@ class Engine:
                 self.hangup(call, "turn_limit")
                 return
             call.seen_turns[turn_id] = text
+            previous_reply = call.messages[-1]["text"] if call.messages and call.messages[-1]["role"] == "agent" else ""
+            review_existing = (call.phase == "shop" and bool(call.cart)
+                               and previous_reply == self._phrase(call, "review_existing") and is_affirmative(text))
+            if review_existing:
+                turn = turn.model_copy(update={"intent": "review"})
+            if call.phase in {"availability", "shop", "review"} and turn.intent in STOCK_LIST_INTENTS:
+                if catalog_candidates(text, self.data.products, match_pack=False):
+                    turn = turn.model_copy(update={"intent": "stock"})
+            if (call.phase == "shop" and turn.intent == "decline" and call.cart and not call.pending
+                    and previous_reply.endswith(self._phrase(call, "anything_else"))
+                    and (is_negative(text) or acknowledgement(text) in {"no thanks", "no thank you"})):
+                turn = turn.model_copy(update={"intent": "review"})
+            if turn.intent == "reject" and call.offer and call.offer["played"] and is_negative(text):
+                turn = turn.model_copy(update={"intent": "decline"})
             call.messages.append({"role": "retailer", "text": text, "language": call.language})
             if turn._source:
                 source = turn._model or turn._source
@@ -1226,7 +1302,6 @@ class Engine:
             if turn.intent in {"answer", "wait", "repeat"}:
                 if turn.intent == "repeat":
                     if call.phase == "review":
-                        self._invalidate(call)
                         self._review(call)
                     else:
                         previous = next((msg["text"] for msg in reversed(call.messages) if msg["role"] == "agent"), None)
@@ -1284,13 +1359,19 @@ class Engine:
                     self._speak(call, "anything_else" if call.cart else "open")
             elif turn.intent == "confirm":
                 offer = call.offer
-                if (not offer or not offer["played"] or offer["id"] != completed_offer_id
-                        or offer["revision"] != call.revision or call.pending or call.remaining_edits):
-                    self._invalidate(call)
+                current_offer = (offer and offer["revision"] == call.revision and not call.pending
+                                 and not call.remaining_edits)
+                if not current_offer or not offer["played"] or offer["id"] != completed_offer_id:
                     self._trace(call, "CONFIRMATION_BLOCK", "No eligible completed read-back for this turn.")
-                    self._review(call)
+                    if current_offer and not offer["played"] and offer["id"] == playing_offer_id:
+                        return
+                    if (current_offer and offer["played"] and completed_offer_id is None
+                            and offer["expires_at"] > monotonic()):
+                        self._speak(call, "confirm_again")
+                    else:
+                        self._review(call)
                     return
-                if not is_order_confirmation(text):
+                if not is_order_confirmation(text, allow_order_done=True):
                     self._trace(call, "CONFIRMATION_BLOCK", "The reply did not clearly authorize this order.")
                     self._speak(call, "confirm_again")
                     return
@@ -1309,11 +1390,7 @@ class Engine:
                 self._trace(call, "ORDER_CAPTURED", call.order_id)
                 self._speak(call, "confirmed", reference=call.order_id[-4:].upper())
             elif turn.intent == "review":
-                self._invalidate(call)
-                if (call.pending and not call.remaining_edits and call.pending["kind"] in OFFER_KINDS
-                        and FINISHED_SHOPPING.fullmatch(acknowledgement(text))):
-                    call.pending = None
-                self._review(call)
+                self._review(call, finished=review_existing or finished_shopping(text) or politely_declines(text))
             elif turn.intent == "cart_summary":
                 self._invalidate(call)
                 self._cart_summary(call)
@@ -1357,6 +1434,8 @@ class Engine:
                     self._speak(call, "switch_continue" if call.cart or call.focus else "switch")
             elif turn.intent == "edit" and turn.lines:
                 self._edit_cart(call, turn, text)
+                if not call.pending and not call.remaining_edits:
+                    call.stock_scope = ()
             else:
                 self._invalidate(call)
                 self._repair(call, turn, text)

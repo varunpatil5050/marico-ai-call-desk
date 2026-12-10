@@ -97,7 +97,8 @@ def check(condition, message):
 
 def run_case(case, workbook, dial_time):
     with TemporaryDirectory() as directory:
-        with TestClient(create_app(Path(directory) / "replay.sqlite3", workbook, distributor_profile="normal")) as client:
+        with TestClient(create_app(Path(directory) / "replay.sqlite3", workbook,
+                                   distributor_profile="normal", allow_text_calls=True)) as client:
             headers = {}
 
             def post(route, body):

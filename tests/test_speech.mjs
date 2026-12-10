@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { SpeechPlayback, preferredSpeechTransport, speechFrames } from "../web/speech.mjs";
+import { SpeechPlayback, playbackFrameOffset, preferredSpeechTransport, speechFrames } from "../web/speech.mjs";
 
 function bytes(...values) {
   return new Uint8Array(values);
@@ -22,6 +22,13 @@ test("Voice replies default to a complete WAV and the benchmark can select strea
   assert.equal(preferredSpeechTransport(null), "wav");
   assert.equal(preferredSpeechTransport("stream"), "stream");
   assert.equal(preferredSpeechTransport("wav"), "wav");
+});
+
+test("read-back completion is aligned to the microphone frame that contains it", () => {
+  assert.equal(playbackFrameOffset(5.24, 5.2), null);
+  assert.ok(Math.abs(playbackFrameOffset(5.24, 5.3) - 0.04) < 1e-8);
+  assert.equal(playbackFrameOffset(5.24, 5.4), 0);
+  assert.equal(playbackFrameOffset(5.24, undefined), 0.1);
 });
 
 test("an interrupted or malformed stream never reports successful EOF", async () => {

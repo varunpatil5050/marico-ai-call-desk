@@ -51,7 +51,7 @@ class CallDeskTests(unittest.TestCase):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.path = Path(directory.name) / "test.sqlite3"
-        client = TestClient(create_app(self.path, WORKBOOK, SimulatedProviders()))
+        client = TestClient(create_app(self.path, WORKBOOK, SimulatedProviders(), allow_text_calls=True))
         self.client = client.__enter__()
         self.addCleanup(client.__exit__, None, None, None)
         self.app = client.app
@@ -85,6 +85,79 @@ class CallDeskTests(unittest.TestCase):
         self.assertEqual(saved["status"], "interrupted")
         self.assertIn("VOICE_ERROR", {event["code"] for event in saved["trace"]})
         self.assertIsNone(saved["order"])
+
+    def test_voice_reconnect_retains_cart_and_requires_a_new_readback(self):
+        first, second = FakeSarvam(), FakeSarvam()
+        self.app.state.providers = FakeVoiceProvider(first, second)
+        session = self.dial(mode="voice")
+        self.answer()
+        engine = self.app.state.engine
+        call = engine.get(session["id"], session["token"])
+        for index, phrase in enumerate(("yes", "yes", "14 P001", "read back")):
+            engine.turn(call, phrase, local_turn(phrase, call.phase, engine.data.products), f"fixture-{index}")
+        old_generation = call.offer["generation"]
+        call.provided_audio.add(old_generation)
+        pcm = b"\xb0\x04\x50\xfb" * 800
+
+        async def next_provider_input():
+            return await asyncio.wait_for(second.outbound.get(), 2)
+
+        with self.client.websocket_connect(f"{self.route}/voice?token={session['token']}") as socket:
+            self.assertEqual(socket.receive_json()["event"], "ready")
+            for kind in ("playing", "played"):
+                socket.send_json({"event": kind, "generation": old_generation})
+            self.assertTrue(socket.receive_json()["call"]["offer"]["played"])
+            self.client.portal.call(first.inbound.put, {"event": "error", "is_fatal": True, "status_code": 500})
+            self.assertEqual(socket.receive_json()["event"], "speech_reconnecting")
+            socket.send_bytes(bytes(3200))
+            socket.send_text("audio_paused")
+
+            ready = socket.receive_json()
+            self.assertEqual(ready["event"], "ready")
+            self.assertEqual(ready["call"]["id"], session["id"])
+            self.assertEqual(ready["call"]["status"], "active")
+            self.assertEqual(ready["call"]["lines"][0]["quantity"], 14)
+            self.assertIsNone(ready["call"]["order"])
+            new_generation = ready["call"]["offer"]["generation"]
+            self.assertNotEqual(new_generation, old_generation)
+            self.assertFalse(ready["call"]["offer"]["played"])
+            self.assertIn("VOICE_RECONNECTED", {entry["code"] for entry in ready["call"]["trace"]})
+
+            for kind in ("playing", "played"):
+                socket.send_json({"event": kind, "generation": old_generation})
+            call.provided_audio.add(new_generation)
+            for kind in ("playing", "played"):
+                socket.send_json({"event": kind, "generation": new_generation})
+            self.assertEqual(socket.receive_json()["call"]["offer"]["generation"], new_generation)
+            for _ in range(3):
+                socket.send_bytes(pcm)
+                self.assertEqual(base64.b64decode(self.client.portal.call(next_provider_input)["audio"]), pcm)
+            self.client.portal.call(second.inbound.put, {"event": "vad.speech_start"})
+            self.client.portal.call(second.inbound.put, {
+                "event": "transcript.final", "text": "My order is done.", "start_s": 0.1, "end_s": 0.3,
+            })
+            self.assertEqual(socket.receive_json()["event"], "interrupt")
+            self.assertEqual(socket.receive_json()["event"], "transcript_final")
+            confirmed = socket.receive_json()["call"]
+            self.assertEqual(confirmed["status"], "confirmed")
+            self.assertEqual(confirmed["order"]["order_total_paise"], 246400)
+            socket.close()
+            self.assertEqual(self.client.portal.call(next_provider_input)["event"], "end")
+
+    def test_voice_reports_subscription_failure_without_reconnecting(self):
+        stream = FakeSarvam()
+        self.app.state.providers = FakeVoiceProvider(stream)
+        session = self.dial(mode="voice")
+        self.answer()
+        with self.client.websocket_connect(f"{self.route}/voice?token={session['token']}") as socket:
+            self.assertEqual(socket.receive_json()["event"], "ready")
+            self.client.portal.call(stream.inbound.put, {
+                "event": "error", "is_fatal": True, "code": "invalid_subscription_key", "message": "private value",
+            })
+            self.assertEqual(socket.receive_json(), {
+                "event": "voice_error", "message": "Sarvam rejected the speech API key or account access.",
+            })
+            self.assertEqual(socket.receive()["code"], 1011)
 
     def dial(self, retailer="R003", local_time="15:00", mode="text", *, simulated_date=None):
         response = self.client.post("/api/calls", json={
@@ -132,6 +205,124 @@ class CallDeskTests(unittest.TestCase):
         self.assertEqual(data["counts"]["Call_Scenarios"], 19)
         self.assertEqual(len(data["retailers"]), 100)
         self.assertFalse(data["providers"]["voice_configured"])
+
+    def test_default_call_desk_has_only_microphone_calls(self):
+        providers = SimulatedProviders()
+        providers.voice_ready = True
+        with TestClient(create_app(self.path.with_name("voice-only.sqlite3"), WORKBOOK, providers)) as client:
+            dial = {"retailer_id": "R003", "simulated_time": "15:00"}
+            for mode in ("text", "ai_text"):
+                rejected = client.post("/api/calls", json={**dial, "mode": mode})
+                self.assertEqual(rejected.status_code, 409)
+            response = client.post("/api/calls", json=dial)
+            self.assertEqual(response.status_code, 200, response.text)
+            call = response.json()
+            self.assertEqual((call["mode"], call["status"]), ("voice", "ringing"))
+            text_turn = client.post(f"/api/calls/{call['id']}/turn", json={"text": "yes", "turn_id": "ignored-input"})
+            self.assertEqual(text_turn.status_code, 404)
+            page = client.get("/").text
+            self.assertIn('id="transcript"', page)
+            self.assertIn('id="voice-actions"', page)
+            self.assertNotIn('id="typed"', page)
+            self.assertNotIn('id="mode"', page)
+
+    def test_no_more_items_starts_readback_and_requires_a_separate_confirmation(self):
+        self.open_shop()
+        added = self.utter("14 P001")
+        self.assertTrue(added["reply"]["text"].endswith("और कुछ चाहिए?"))
+        review = self.utter("नहीं।")
+        self.assertEqual(review["offer"]["total"], 246400)
+        self.assertIsNone(review["order"])
+        self.assertTrue(self.marker(review))
+        confirmed = self.utter("हाँ।")
+        self.assertEqual(confirmed["order"]["order_total_paise"], 246400)
+
+    def test_pack_selection_captures_quantity_in_the_same_reply(self):
+        for quantity, unit in ((50, "pack"), (40, "packets"), (40, "units"), (40, "pieces"), (40, "पैकेट")):
+            with self.subTest(unit=unit):
+                self.open_shop()
+                choice = self.utter("Saffola Oats.")
+                self.assertIn("Saffola Oats 1 kg", choice["reply"]["text"])
+                result = self.utter(f"1 kg के {quantity} {unit} दे दीजिए।")
+                if quantity == 50:
+                    self.assertIn("43", result["reply"]["text"])
+                    result = self.utter("हाँ।")
+                    quantity = 43
+                self.assertEqual([(item["sku_id"], item["quantity"]) for item in result["lines"]], [("P010", quantity)])
+                self.assertTrue(result["reply"]["text"].endswith("और कुछ चाहिए?"))
+                self.client.post(self.route + "/hangup", headers=self.headers, json={})
+
+    def test_done_with_open_stock_offer_reads_back_only_the_existing_cart(self):
+        self.open_shop("R064", "10:00")
+        self.utter("14 P001")
+        offered = self.utter("10 P002")
+        self.assertIn("Aloe Vera", offered["reply"]["text"])
+
+        review = self.utter("I’m done, thanks.")
+        self.assertEqual(review["offer"]["total"], 246400)
+        self.assertEqual([(line["sku_id"], line["quantity"]) for line in review["lines"]], [("P001", 14)])
+        self.assertIsNone(review["order"])
+        self.assertTrue(self.marker(review))
+        confirmed = self.utter("हाँ।")
+        self.assertEqual(confirmed["order"]["order_total_paise"], 246400)
+
+    def test_done_with_empty_cart_ends_the_call(self):
+        self.open_shop()
+        finished = self.utter("I'm done. Thank you.")
+        self.assertEqual(finished["status"], "declined")
+        self.assertIsNone(finished["offer"])
+        self.assertIsNone(finished["order"])
+
+    def test_hindi_and_hinglish_wrap_up_with_an_unfinished_pack_choice(self):
+        for phrase in ("नहीं धन्यवाद आपका।", "नहीं हो गया order.", "हो गया order.",
+                       "मेरा order हो गया है जी।", "aur kuch nahi chahiye",
+                       "I got everything I need, I don't need anything else."):
+            with self.subTest(phrase=phrase):
+                self.open_shop()
+                self.utter("14 P001")
+                pending = self.utter("10 Saffola Gold")
+                self.assertIn("5 litre", pending["reply"]["text"])
+
+                review = self.utter(phrase)
+                self.assertEqual(review["offer"]["total"], 246400)
+                self.assertIn("अधूरी जानकारी वाला सामान शामिल नहीं किया है", review["reply"]["text"])
+                self.assertEqual([(line["sku_id"], line["quantity"]) for line in review["lines"]], [("P001", 14)])
+                self.assertIsNone(review["order"])
+                self.assertTrue(self.marker(review))
+                reminder = self.utter("नहीं हो गया order.")
+                self.assertEqual(reminder["offer"]["generation"], review["offer"]["generation"])
+                self.assertEqual(reminder["reply"]["text"], "क्या यही ऑर्डर लगा दूँ? हाँ या नहीं बताइए।")
+                self.assertIsNone(reminder["order"])
+                confirmed = self.utter("हाँ ऑर्डर कर दीजिए।")
+                order = confirmed["order"]
+                self.assertEqual(order["order_total_paise"], 246400)
+                self.assertIn("धन्यवाद", confirmed["reply"]["text"])
+                bill = self.client.get(f"/orders/{order['external_order_ref']}/bill")
+                self.assertEqual(bill.status_code, 200)
+                self.assertIn("2,464", bill.text)
+                self.assertFalse(self.client.get("/api/activity").json()["followups"])
+
+    def test_unclear_request_with_a_draft_offers_to_read_back_existing_items(self):
+        self.open_shop()
+        self.utter("14 P001")
+        self.utter("I already told you")
+        recovery = self.utter("I already told you")
+        self.assertIn("ऑर्डर सुनाऊँ?", recovery["reply"]["text"])
+        self.assertIsNone(recovery["offer"])
+        review = self.utter("हाँ।")
+        self.assertEqual(review["offer"]["total"], 246400)
+        self.assertIsNone(review["order"])
+        self.assertFalse(self.client.get("/api/activity").json()["followups"])
+
+    def test_polite_no_after_readback_ends_without_placing_the_order(self):
+        self.open_shop()
+        self.utter("14 P001")
+        self.assertTrue(self.marker(self.utter("read back")))
+
+        closed = self.utter("नहीं धन्यवाद आपका।")
+        self.assertEqual(closed["status"], "declined")
+        self.assertEqual(closed["reply"]["text"], "कोई बात नहीं। आपका धन्यवाद।")
+        self.assertIsNone(closed["order"])
 
     def test_openai_only_rehearsal_uses_structured_responses(self):
         providers = Providers()
@@ -489,6 +680,23 @@ class CallDeskTests(unittest.TestCase):
         self.assertEqual(counteroffer["gaps"][0]["substitute_units"], 5)
         self.assertIsNone(counteroffer["order"])
 
+    def test_honey_stock_limit_accepts_a_referenced_quantity_or_add_request(self):
+        for acceptance in ("ठीक है, इतने दे दीजिए।", "जोड़ दीजिए।", "उतने pieces भेज दीजिए।"):
+            with self.subTest(acceptance=acceptance):
+                self.open_shop()
+                self.utter("क्या है आपके पास?")
+                limited = self.utter("Saffola Honey के 50 piece दीजिए।")
+                self.assertIn("सिर्फ़ 49 पीस", limited["reply"]["text"])
+                self.assertEqual(limited["lines"], [])
+
+                accepted = self.utter(acceptance)
+                self.assertEqual([(line["sku_id"], line["quantity"]) for line in accepted["lines"]], [("P019", 49)])
+                self.assertIn("49 पीस Saffola Honey 500 g", accepted["reply"]["text"])
+                self.assertTrue(accepted["reply"]["text"].endswith("और कुछ चाहिए?"))
+                self.assertIsNone(accepted["order"])
+                self.assertIsNone(accepted["offer"])
+                self.client.post(self.route + "/hangup", headers=self.headers, json={})
+
     def test_declining_one_offer_keeps_the_call_and_draft(self):
         self.open_shop("R064", "10:00")
         self.utter("Can we speak in English?")
@@ -661,6 +869,27 @@ class CallDeskTests(unittest.TestCase):
         self.assertEqual(self.utter("ये order कर दो।", "hinglish-order-confirmation")["order"]["external_order_ref"],
                          accepted["order"]["external_order_ref"])
 
+    def test_order_done_confirms_a_completed_readback_and_opens_the_bill(self):
+        for phrase in ("My order is done.", "मेरा order हो गया है जी।", "हो गया order.", "Mera order ho gaya hai ji"):
+            with self.subTest(phrase=phrase):
+                self.open_shop()
+                self.utter("14 P001")
+                review = self.utter(phrase)
+                self.assertEqual(review["phase"], "review")
+                self.assertIsNone(review["order"])
+                self.assertTrue(self.marker(review))
+
+                confirmed = self.utter(phrase)
+                self.assertEqual(confirmed["status"], "confirmed")
+                self.assertEqual(confirmed["trace"][-1]["code"], "ORDER_CAPTURED")
+                self.assertIn("धन्यवाद", confirmed["reply"]["text"])
+                order = confirmed["order"]
+                self.assertEqual(order["order_total_paise"], 246400)
+                bill = self.client.get(f"/orders/{order['external_order_ref']}/bill")
+                self.assertEqual(bill.status_code, 200)
+                self.assertIn("2,464", bill.text)
+                self.assertFalse(self.client.get("/api/activity").json()["followups"])
+
     def test_ambiguous_model_confirmation_asks_once_without_repeating_readback(self):
         self.open_shop()
         self.utter("10 P001")
@@ -668,7 +897,8 @@ class CallDeskTests(unittest.TestCase):
         self.assertTrue(self.marker(review))
         engine = self.app.state.engine
         call = engine.get(self.id, self.headers["X-Call-Token"])
-        for phrase in ("ये order कर दो?", "कर दो, लेकिन छह पीस", "अगर price कम है तो कर दो", "कर दो नहीं"):
+        for phrase in ("ये order कर दो?", "कर दो, लेकिन छह पीस", "अगर price कम है तो कर दो", "कर दो नहीं",
+                       "My order is done?", "My order is done, but make it six", "नहीं हो गया order."):
             with self.subTest(phrase=phrase):
                 engine.turn(call, phrase, Turn(intent="confirm"), phrase, call.offer["id"])
                 snapshot = engine.snapshot(call)
@@ -835,7 +1065,7 @@ class CallDeskTests(unittest.TestCase):
                          ("2026-12-09T16:00:00", "2026-12-09T17:00:00"))
         self.open_shop()
         self.utter("don't call again")
-        response = self.client.post("/api/calls", json={"callback_id": task["id"], "retailer_id": "R003",
+        response = self.client.post("/api/calls", json={"callback_id": task["id"], "retailer_id": "R003", "mode": "text",
                                                        "simulated_date": "2026-12-09", "simulated_time": "16:15"})
         self.assertEqual(response.status_code, 409)
         self.assertEqual(self.client.get("/api/activity").json()["followups"][0]["status"], "cancelled")
@@ -990,6 +1220,20 @@ class FakeSarvam:
     async def __aiter__(self):
         while True:
             yield json.dumps(await self.inbound.get())
+
+
+class FakeVoiceProvider(SimulatedProviders):
+    voice_ready = True
+
+    def __init__(self, *streams):
+        self.streams = iter(streams)
+
+    @asynccontextmanager
+    async def connect_stt(self, language, retailer_name):
+        yield next(self.streams)
+
+    async def interpret(self, text, call, products, detected):
+        return local_turn(text, call.phase, products)
 
 
 async def feed_mic(browser, sarvam, frames, level=1200):
@@ -1246,9 +1490,11 @@ class VoiceBridgeTests(unittest.IsolatedAsyncioTestCase):
                     for text in ("Parachute coconut oil, we had fourteen right earlier, make it fifteen.",
                                  "Give me 10 litres of Saffola Gold", "1 litre"):
                         await speak(text, "en-IN")
-                    reviewed = await speak("Can you read my order back to me?", "en-IN")
+                    reviewed = await speak("नहीं धन्यवाद आपका।", "hi-IN")
                     generation = reviewed["offer"]["generation"]
                     self.assertEqual(reviewed["offer"]["total"], 653600)
+                    self.assertIn("The billing total is 6536 rupees.", reviewed["reply"]["text"])
+                    self.assertIsNone(reviewed["order"])
                     call.provided_audio.add(generation)
                     for kind in ("playing", "played"):
                         await browser.inbound.put({"type": "websocket.receive", "text": json.dumps({
@@ -1257,8 +1503,13 @@ class VoiceBridgeTests(unittest.IsolatedAsyncioTestCase):
                     self.assertTrue((await state_event())["offer"]["played"])
                     await feed_mic(browser, sarvam, 2, level=0)
                     frame += 2
+                    reminder = await speak("नहीं हो गया order.", "hi-IN")
+                    self.assertEqual(reminder["offer"]["generation"], generation)
+                    self.assertIsNone(reminder["order"])
+                    self.assertEqual(reminder["reply"]["text"], "Should I place that order? Please say yes or no.")
                     final = await speak("yes", "en-IN")
                     self.assertEqual(final["status"], "confirmed")
+                    self.assertIn("send it to your distributor", final["reply"]["text"])
                 store.deliver_pending()
                 acknowledged = store.order(final["order"]["external_order_ref"])
                 self.assertEqual(acknowledged["integration_status"], "acknowledged")
@@ -1386,6 +1637,7 @@ class VoiceBridgeTests(unittest.IsolatedAsyncioTestCase):
             data = Dataset(WORKBOOK)
             engine = Engine(data, Store(Path(directory) / "intents.sqlite3", data))
             for reply, phase, status in (("हाँ, हाँ।", "shop", "active"),
+                                         ("हाँ, कर सकता है।", "shop", "active"),
                                          ("नहीं कर सकते।", "availability", "declined"),
                                          ("नहीं, नहीं, बिल्कुल नहीं।", "availability", "declined")):
                 with self.subTest(reply=reply):
@@ -1413,6 +1665,80 @@ class VoiceBridgeTests(unittest.IsolatedAsyncioTestCase):
                             await browser.inbound.put({"type": "websocket.disconnect"})
                             await asyncio.wait_for(task, 2)
                             engine.hangup(call)
+
+    async def test_r003_narrows_stock_after_cart_edit_and_reads_back_the_finished_basket(self):
+        with TemporaryDirectory() as directory:
+            data = Dataset(WORKBOOK)
+            engine = Engine(data, Store(Path(directory) / "r003.sqlite3", data))
+            call = engine.dial("R003", "voice", "15:00")
+            engine.answer(call)
+            providers = Providers()
+
+            async def speak(text):
+                turn = await providers.interpret(text, call, data.products, "hi-IN")
+                engine.turn(call, text, turn, f"r003-{len(call.seen_turns)}")
+                return call.active_reply["text"]
+
+            with patch.object(providers, "_post", side_effect=AssertionError("unexpected model call")):
+                await speak("हाँ, Friends Provisions से बात हो रही है।")
+                self.assertIn("कौन-सा स्टॉक", await speak("हाँ, कर सकता है।"))
+                self.assertEqual(call.phase, "shop")
+                await speak("Available क्या है?")
+                self.assertIn("और कुछ चाहिए?", await speak("Set Wet Hair Gel 250g के 21 piece कर दीजिए।"))
+                self.assertIn("20 पीस", await speak("एक काम कीजिए, 21 नहीं, 20 कर दीजिए।"))
+                reply = await speak("Parachute में क्या है distributor के पास?")
+                self.assertIn("Parachute Coconut Oil 200 ml", reply)
+                self.assertNotIn("Saffola", reply)
+                self.assertNotIn("Set Wet", reply)
+                self.assertEqual(call.cart, {"P014": 20})
+                reply = await speak("ठीक है 500 ml के 14 piece कर दीजिए।")
+                self.assertIn("14 पीस Parachute Coconut Oil 500 ml", reply)
+                self.assertTrue(reply.endswith("और कुछ चाहिए?"))
+                self.assertIsNone(call.offer)
+                await speak("ठीक है, that's enough.")
+                self.assertEqual(call.offer["total"], 446400)
+                self.assertIsNone(call.order_id)
+                await speak("नहीं।")
+                self.assertIsNone(call.order_id)
+
+    async def test_voice_readback_accepts_local_and_model_interpretations_of_done(self):
+        with TemporaryDirectory() as directory:
+            data = Dataset(WORKBOOK)
+            engine = Engine(data, Store(Path(directory) / "wrap-up.sqlite3", data))
+            providers = Providers()
+            providers.openai, providers.openai_model = "test-key", "gpt-6.2-sol"
+            for phrase, needs_model in (("मेरा order हो गया है जी।", False), ("aur kuch nahi chahiye", False),
+                                        ("The basket has everything I came for.", True)):
+                with self.subTest(phrase=phrase):
+                    call = engine.dial("R003", "voice", "15:00")
+                    engine.answer(call)
+                    with patch.object(providers, "_openai_turn", return_value=Turn(intent="review")) as model:
+                        for index, text in enumerate(("हाँ।", "हाँ।", "14 P001", phrase)):
+                            turn = await providers.interpret(text, call, data.products, "hi-IN")
+                            engine.turn(call, text, turn, f"wrap-up-{index}")
+                    self.assertEqual(model.await_count, int(needs_model))
+                    self.assertEqual(call.offer["total"], 246400)
+                    self.assertIsNone(call.order_id)
+                    engine.hangup(call)
+
+    async def test_model_stock_overview_keeps_the_explicit_brand_and_receives_earlier_turns(self):
+        with TemporaryDirectory() as directory:
+            data = Dataset(WORKBOOK)
+            engine = Engine(data, Store(Path(directory) / "scope.sqlite3", data))
+            call = engine.dial("R003", "voice", "15:00")
+            engine.answer(call)
+            call.phase = "shop"
+            greeting = call.messages[0]
+            call.messages.extend({"role": "retailer", "language": "hi-IN", "text": f"Turn {i}"} for i in range(10))
+            providers = Providers()
+            text = "Tell me about Parachute at the depot"
+            with patch.object(providers, "_route_model", return_value=Turn(intent="stock_overview")) as model:
+                turn = await providers.interpret(text, call, data.products, "hi-IN")
+            self.assertEqual(model.call_args.args[0]["conversation"][0], greeting)
+            engine.turn(call, text, turn, "scope-model-reply")
+            self.assertIn("Parachute Coconut Oil", call.active_reply["text"])
+            self.assertNotIn("Saffola", call.active_reply["text"])
+            self.assertEqual(call.cart, {})
 
     async def test_voice_model_answers_context_and_ground_stock_without_mutating_cart(self):
         with TemporaryDirectory() as directory:
@@ -1631,22 +1957,73 @@ class VoiceBridgeTests(unittest.IsolatedAsyncioTestCase):
             await next_event("state")
             await feed_mic(browser, sarvam, 2)
             await sarvam.inbound.put({"event": "vad.speech_start"})
-            await sarvam.inbound.put({"event": "transcript.final", "text": "कर दो।", "start_s": 0.25, "end_s": 0.4})
+            await sarvam.inbound.put({"event": "transcript.final", "text": "My order is done.", "start_s": 0.25, "end_s": 0.4})
             blocked = await next_event("state")
             self.assertIsNone(blocked["call"]["order"])
-            second = blocked["call"]["offer"]["generation"]
-            self.assertNotEqual(second, first)
-            call.provided_audio.add(second)
-            await marker("playing", second)
-            await marker("played", second)
-            await next_event("state")
+            self.assertEqual(blocked["call"]["offer"]["generation"], first)
+            self.assertEqual(blocked["call"]["reply"]["text"], "क्या यही ऑर्डर लगा दूँ? हाँ या नहीं बताइए।")
             await feed_mic(browser, sarvam, 3)
             await sarvam.inbound.put({"event": "vad.speech_start"})
-            await sarvam.inbound.put({"event": "transcript.final", "text": "जी हाँ कर दीजिए।", "start_s": 0.5, "end_s": 0.7})
+            await sarvam.inbound.put({"event": "transcript.final", "text": "My order is done.", "start_s": 0.5, "end_s": 0.7})
             captured = await next_event("state")
+            self.assertEqual(captured["call"]["status"], "confirmed")
             self.assertEqual(captured["call"]["order"]["order_total_paise"], 264000)
             await browser.inbound.put({"type": "websocket.disconnect"})
             await asyncio.wait_for(task, timeout=2)
+
+    async def test_voice_confirmation_uses_the_playback_boundary_within_one_microphone_frame(self):
+        with TemporaryDirectory() as directory:
+            data = Dataset(WORKBOOK)
+            engine = Engine(data, Store(Path(directory) / "voice.sqlite3", data))
+            call = engine.dial("R003", "voice", "15:00")
+            engine.answer(call)
+            for index, phrase in enumerate(("हाँ।", "हाँ।", "Saffola Oats.", "1 kg के 40 pack दे दीजिए।", "नहीं।")):
+                turn = local_turn(phrase, call.phase, data.products, call.focus, call.pending, cart=call.cart)
+                engine.turn(call, phrase, turn, f"fixture-{index}")
+            generation = call.offer["generation"]
+            call.provided_audio.add(generation)
+            browser, sarvam = FakeMedia(), FakeSarvam()
+            task = asyncio.create_task(bridge_voice(browser, sarvam, engine, call, FakeVoiceProvider()))
+
+            async def status(name):
+                while True:
+                    result = await asyncio.wait_for(browser.outbound.get(), 2)
+                    if result["event"] == name:
+                        return result["call"]
+
+            async def control(event, **fields):
+                await browser.inbound.put({"type": "websocket.receive", "text": json.dumps({
+                    "event": event, "generation": generation, **fields,
+                })})
+
+            async def say(text, start, end):
+                await sarvam.inbound.put({"event": "vad.speech_start"})
+                await sarvam.inbound.put({"event": "transcript.final", "text": text, "start_s": start, "end_s": end})
+                return await status("state")
+
+            try:
+                await status("ready")
+                await control("playing")
+                await feed_mic(browser, sarvam, 1)
+                early = await say("कर दीजिए।", 0.01, 0.1)
+                self.assertIsNone(early["order"])
+                self.assertEqual(early["offer"]["generation"], generation)
+                self.assertFalse(early["offer"]["played"])
+
+                await feed_mic(browser, sarvam, 1, level=0)
+                await control("played", next_frame_offset_s=0.035)
+                self.assertTrue((await status("state"))["offer"]["played"])
+                voiced = b"\xb0\x04\x50\xfb"
+                await browser.inbound.put({"type": "websocket.receive", "bytes": bytes(1280) + voiced * 480})
+                await asyncio.wait_for(sarvam.outbound.get(), 2)
+                await feed_mic(browser, sarvam, 1)
+                result = await say("हाँ, कर दीजिए।", 0.19, 0.39)
+                self.assertEqual(result["status"], "confirmed")
+                self.assertEqual(result["order"]["order_total_paise"], 1120000)
+                self.assertEqual(sum(event["code"] == "READBACK_CREATED" for event in result["trace"]), 1)
+            finally:
+                await browser.inbound.put({"type": "websocket.disconnect"})
+                await asyncio.wait_for(task, 2)
 
     async def test_voice_drops_unvoiced_finals_and_overlapping_assistant_echo(self):
         with TemporaryDirectory() as directory:
@@ -1718,11 +2095,11 @@ class VoiceBridgeTests(unittest.IsolatedAsyncioTestCase):
                 await feed_mic(browser, sarvam, 1, level=0)
                 await feed_mic(browser, sarvam, 2)
                 await sarvam.inbound.put({"event": "vad.speech_start"})
+                await sarvam.inbound.put({"event": "transcript.final", "text": "रुको।", "start_s": 0.1, "end_s": 0.3})
+                self.assertEqual((await asyncio.wait_for(browser.outbound.get(), 2))["event"], "transcript_final")
                 interrupt = await asyncio.wait_for(browser.outbound.get(), 2)
                 self.assertEqual(interrupt["generation"], generation)
                 self.assertAlmostEqual(interrupt["estimated_onset_s"], 0.1)
-                await sarvam.inbound.put({"event": "transcript.final", "text": "रुको।", "start_s": 0.1, "end_s": 0.3})
-                self.assertEqual((await asyncio.wait_for(browser.outbound.get(), 2))["event"], "transcript_final")
                 result = await asyncio.wait_for(browser.outbound.get(), 2)
                 timing = result["turn_timing"]
                 self.assertEqual(timing["turn_id"], interrupt["turn_id"])
