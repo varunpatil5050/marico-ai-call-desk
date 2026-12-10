@@ -13,8 +13,8 @@ from .interpret import (
     BOX_RE, FINISHED_SHOPPING, INQUIRY_INTENTS, OFFER_KINDS, PACK_RE, QUANTITY_CORRECTION, STOCK_LIST_INTENTS, STOCK_OFFER_KINDS,
     SUGGESTION_KINDS, LineIntent, Turn, accepts_stock_offer, accepts_suggestion, acknowledgement,
     call_question, callback_preference, carton_quantity,
-    catalog_candidates, conflicting_product, contains_number, explicit_control, is_order_confirmation, normalize,
-    pack_key, quantity_replacement, removal_requested, replacement_candidates, shelf_report, speech_text,
+    catalog_candidates, conflicting_product, contains_number, explicit_control, is_negative, is_order_confirmation, normalize,
+    pack_key, quantity_replacement, removal_requested, replacement_candidates, shelf_report, speech_text, stock_pack_candidates,
 )
 from .marathi import MARATHI_COPY
 from .store import PriceChanged, QuoteExpired, RuleViolation, identifier
@@ -304,6 +304,7 @@ class Call:
     recommended_skus: set = field(default_factory=set)
     shown_stock: set[str] = field(default_factory=set)
     stock_browsing: bool = False
+    stock_scope: tuple[str, ...] = ()
 
 
 class Engine:
@@ -605,7 +606,16 @@ class Engine:
             self._speak(call, "gold_oats")
             return
         sku = turn.lines[0].sku if turn.lines else ""
+        named = catalog_candidates(text, self.data.products, match_pack=False)
         choices = catalog_candidates(text, self.data.products)
+        if turn.intent == "stock" and named:
+            call.stock_scope = tuple(product["id"] for product in choices)
+            if not choices:
+                # The brand is known, but the requested pack is not in its catalogue.
+                self._speak(call, "pack", choices=", ".join(f"{p['name']} {p['pack']}" for p in named))
+                return
+        if not named:
+            choices = stock_pack_candidates(text, self.data.products, call.stock_scope)
         if len(choices) > 1:
             if turn.intent == "stock":
                 self._stock_choices(call, choices)
@@ -683,6 +693,7 @@ class Engine:
         self._clear_stock_question(call)
         if not more:
             call.shown_stock.clear()
+            call.stock_scope = ()
         stock = self.store.balances(call.retailer["distributor"])
         available = [sku for sku, units in stock.items() if units > 0]
         if not available:
@@ -995,6 +1006,8 @@ class Engine:
                    if replacement else catalog_candidates(wording, self.data.products))
         product = self.data.products.get(edit.sku)
         pending = call.pending or {}
+        if not pending and not replacement:
+            options = options or stock_pack_candidates(wording, self.data.products, call.stock_scope)
         catalog_selection = (pending.get("kind") == "catalog_pack" and edit.sku in pending["skus"]
                              and PACK_RE.search(evidence))
         if edit.unit != "per_box" and (edit.unit == "boxes" or BOX_RE.search(evidence)):
@@ -1185,6 +1198,8 @@ class Engine:
             removals.append(self._phrase(call, "added", lines=self.line_description(changes, call.language)))
         if upsell:
             removals.append(upsell)
+        elif changes and not awaiting_reply and not call.pending and not call.remaining_edits:
+            removals.append(self._phrase(call, "anything_else"))
         if awaiting_reply:
             reply = " ".join([*removals, awaiting_reply])
             call.active_reply["text"] = reply
@@ -1209,6 +1224,14 @@ class Engine:
                 self.hangup(call, "turn_limit")
                 return
             call.seen_turns[turn_id] = text
+            previous_reply = call.messages[-1]["text"] if call.messages and call.messages[-1]["role"] == "agent" else ""
+            if call.phase in {"availability", "shop", "review"} and turn.intent in STOCK_LIST_INTENTS:
+                if catalog_candidates(text, self.data.products, match_pack=False):
+                    turn = turn.model_copy(update={"intent": "stock"})
+            if (call.phase == "shop" and turn.intent == "decline" and call.cart and not call.pending
+                    and previous_reply.endswith(self._phrase(call, "anything_else"))
+                    and (is_negative(text) or acknowledgement(text) in {"no thanks", "no thank you"})):
+                turn = turn.model_copy(update={"intent": "review"})
             call.messages.append({"role": "retailer", "text": text, "language": call.language})
             if turn._source:
                 source = turn._model or turn._source
@@ -1357,6 +1380,8 @@ class Engine:
                     self._speak(call, "switch_continue" if call.cart or call.focus else "switch")
             elif turn.intent == "edit" and turn.lines:
                 self._edit_cart(call, turn, text)
+                if not call.pending and not call.remaining_edits:
+                    call.stock_scope = ()
             else:
                 self._invalidate(call)
                 self._repair(call, turn, text)

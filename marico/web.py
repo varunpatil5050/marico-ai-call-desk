@@ -254,7 +254,8 @@ def create_app(db_path=None, workbook_path=None, providers=None, distributor_pro
                 decision = await api.state.providers.interpret(body.text, call, engine.data.products)
             else:
                 decision = local_turn(body.text, call.phase, engine.data.products, call.focus, call.pending,
-                                      retailer_name=call.retailer["name"], cart=call.cart, stock_browsing=call.stock_browsing)
+                                      retailer_name=call.retailer["name"], cart=call.cart, stock_browsing=call.stock_browsing,
+                                      stock_scope=call.stock_scope)
             engine.turn(call, body.text, decision, body.turn_id, completed_offer_id)
             return engine.snapshot(call)
 

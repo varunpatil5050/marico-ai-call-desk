@@ -105,7 +105,7 @@ The browser reports median time to first playback and median fetch time to playa
 
 Add an OpenAI project key as `OPENAI_API_KEY` in `.env`, then restart the server to use OpenAI for turns that need a conversation model. The default is `gpt-5.4-mini`. Set `OPENAI_MODEL=gpt-6.2-sol` to compare Sol. When OpenAI is unconfigured or unavailable, the app can use `sarvam-105b-conversations` and then Gemini if configured. Sarvam still supplies live transcription and playback. OpenAI also works with **AI text rehearsal** by itself. The decision trace shows the actual model used for each turn or the local fallback.
 
-OpenAI receives the recent transcript, the open question, and the relevant order context through the Responses API. The request sets `store` to `false`. The offline typed simulator and clear checkout controls can run without a conversation model call.
+When the conversation needs a model, it receives the call transcript so far, the open question, the most recently discussed stock options, and the current cart. OpenAI requests set `store` to `false`. Clear replies to the opening questions, named stock lists, and the checkout confirmation can run without a model call.
 
 ## Implementation
 

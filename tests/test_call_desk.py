@@ -133,6 +133,17 @@ class CallDeskTests(unittest.TestCase):
         self.assertEqual(len(data["retailers"]), 100)
         self.assertFalse(data["providers"]["voice_configured"])
 
+    def test_no_more_items_starts_readback_and_requires_a_separate_confirmation(self):
+        self.open_shop()
+        added = self.utter("14 P001")
+        self.assertTrue(added["reply"]["text"].endswith("और कुछ चाहिए?"))
+        review = self.utter("नहीं।")
+        self.assertEqual(review["offer"]["total"], 246400)
+        self.assertIsNone(review["order"])
+        self.assertTrue(self.marker(review))
+        confirmed = self.utter("हाँ।")
+        self.assertEqual(confirmed["order"]["order_total_paise"], 246400)
+
     def test_openai_only_rehearsal_uses_structured_responses(self):
         providers = Providers()
         providers.openai, providers.openai_model = "test-only-openai-key", "gpt-5.4-mini"
@@ -1386,6 +1397,7 @@ class VoiceBridgeTests(unittest.IsolatedAsyncioTestCase):
             data = Dataset(WORKBOOK)
             engine = Engine(data, Store(Path(directory) / "intents.sqlite3", data))
             for reply, phase, status in (("हाँ, हाँ।", "shop", "active"),
+                                         ("हाँ, कर सकता है।", "shop", "active"),
                                          ("नहीं कर सकते।", "availability", "declined"),
                                          ("नहीं, नहीं, बिल्कुल नहीं।", "availability", "declined")):
                 with self.subTest(reply=reply):
@@ -1413,6 +1425,60 @@ class VoiceBridgeTests(unittest.IsolatedAsyncioTestCase):
                             await browser.inbound.put({"type": "websocket.disconnect"})
                             await asyncio.wait_for(task, 2)
                             engine.hangup(call)
+
+    async def test_r003_narrows_stock_after_cart_edit_and_reads_back_the_finished_basket(self):
+        with TemporaryDirectory() as directory:
+            data = Dataset(WORKBOOK)
+            engine = Engine(data, Store(Path(directory) / "r003.sqlite3", data))
+            call = engine.dial("R003", "voice", "15:00")
+            engine.answer(call)
+            providers = Providers()
+
+            async def speak(text):
+                turn = await providers.interpret(text, call, data.products, "hi-IN")
+                engine.turn(call, text, turn, f"r003-{len(call.seen_turns)}")
+                return call.active_reply["text"]
+
+            with patch.object(providers, "_post", side_effect=AssertionError("unexpected model call")):
+                await speak("हाँ, Friends Provisions से बात हो रही है।")
+                self.assertIn("कौन-सा स्टॉक", await speak("हाँ, कर सकता है।"))
+                self.assertEqual(call.phase, "shop")
+                await speak("Available क्या है?")
+                self.assertIn("और कुछ चाहिए?", await speak("Set Wet Hair Gel 250g के 21 piece कर दीजिए।"))
+                self.assertIn("20 पीस", await speak("एक काम कीजिए, 21 नहीं, 20 कर दीजिए।"))
+                reply = await speak("Parachute में क्या है distributor के पास?")
+                self.assertIn("Parachute Coconut Oil 200 ml", reply)
+                self.assertNotIn("Saffola", reply)
+                self.assertNotIn("Set Wet", reply)
+                self.assertEqual(call.cart, {"P014": 20})
+                reply = await speak("ठीक है 500 ml के 14 piece कर दीजिए।")
+                self.assertIn("14 पीस Parachute Coconut Oil 500 ml", reply)
+                self.assertTrue(reply.endswith("और कुछ चाहिए?"))
+                self.assertIsNone(call.offer)
+                await speak("ठीक है, that's enough.")
+                self.assertEqual(call.offer["total"], 446400)
+                self.assertIsNone(call.order_id)
+                await speak("नहीं।")
+                self.assertIsNone(call.order_id)
+
+    async def test_model_stock_overview_keeps_the_explicit_brand_and_receives_earlier_turns(self):
+        with TemporaryDirectory() as directory:
+            data = Dataset(WORKBOOK)
+            engine = Engine(data, Store(Path(directory) / "scope.sqlite3", data))
+            call = engine.dial("R003", "voice", "15:00")
+            engine.answer(call)
+            call.phase = "shop"
+            greeting = call.messages[0]
+            call.messages.extend({"role": "retailer", "language": "hi-IN", "text": f"Turn {i}"} for i in range(10))
+            providers = Providers()
+            text = "Tell me about Parachute at the depot"
+            with patch.object(providers, "_route_model", return_value=Turn(intent="stock_overview")) as model:
+                turn = await providers.interpret(text, call, data.products, "hi-IN")
+            self.assertEqual(model.call_args.args[0]["conversation"][0], greeting)
+            engine.turn(call, text, turn, "scope-model-reply")
+            self.assertIn("Parachute Coconut Oil", call.active_reply["text"])
+            self.assertNotIn("Saffola", call.active_reply["text"])
+            self.assertEqual(call.cart, {})
 
     async def test_voice_model_answers_context_and_ground_stock_without_mutating_cart(self):
         with TemporaryDirectory() as directory:

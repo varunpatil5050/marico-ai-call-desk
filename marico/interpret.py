@@ -78,7 +78,7 @@ AVAILABILITY_YES = rf"(?:yes|yeah|yep|sure|okay?|ha+n?(?:ji)?|ji|ह[ाँा�
 AVAILABILITY_NO = rf"(?:(?:अभी|बिल्कुल|abhi|bilkul|आत्ता|सध्या) )?(?:no|nope|na+h*|nah[ií]+|नहीं|नही|ना|{TAMIL_NO}|{MARATHI_NO})"
 AVAILABILITY_ACCEPT = re.compile(
     rf"(?:{AVAILABILITY_YES} )*(?:{AVAILABILITY_YES}|(?:go ahead|बोलिए|बोलिये|बताइए|बताइये|boliye|bataiye)"
-    r"|(?:अभी )?(?:बात )?कर सक(?:ते|ती|ता)(?: हैं| हूँ| हूं)|करिए ना फिर"
+    r"|(?:अभी )?(?:बात )?कर सक(?:ते|ती|ता)(?: हैं| है| हूँ| हूं| हुँ| हो)?|करिए ना फिर"
     r"|(?:abhi )?baat kar sakte (?:hain|hai)|பேசலாம்|बोला|सांगा|(?:आत्ता )?(?:वेळ आहे|बोलू शकतो|बोलू शकते))"
 )
 STOCK_ACCEPT = re.compile(
@@ -87,7 +87,11 @@ STOCK_ACCEPT = re.compile(
     r"(?: (?:जी|please))?"
 )
 QUANTITY_CORRECTION = re.compile(r"\b(?:make (?:it|that)|change (?:it|that) to|set (?:it|that) to)\b|बदल दीजिए")
-FINISHED_SHOPPING = re.compile(r"(?:no )?(?:this is fine|that's all|that is all|nothing else|no more|all set|एवढंच|आणखी काही नको)")
+FINISHED_SHOPPING = re.compile(
+    r"(?:(?:no|okay?|yes|ठीक है|हाँ|जी) )?"
+    r"(?:this is fine|that(?:'s| is) (?:all|enough)|nothing else|no more|all set"
+    r"|बस इतना(?: ही)?|बस हो गया|और कुछ नहीं(?: चाहिए)?|एवढंच|आणखी काही नको)"
+)
 LAST_PURCHASE_QUESTION = re.compile(
     r"\b(?:what|which|how many)\b.*\b(?:last time|last order|previous order)\b"
     r"|(?:पिछली बार|पिछला ऑर्डर).*(?:कितने|कितनी|क्या)|(?:கடைசியாக|போன முறை).*(?:என்ன|எத்தனை)"
@@ -112,7 +116,8 @@ STOCK_OVERVIEW = re.compile(
     r"|(?:आपके पास|आप के पास|तुम्हारे पास|आपके यहाँ).*(?:क्या|कौन[- ]?से|कौन[- ]?कौन).*(?:है|हैं|उपलब्ध)"
     r"|(?:क्या[- ]क्या|कौन[- ]कौन).*(?:स्टॉक|stock|उपलब्ध).*(?:है|हैं)"
     r"|क्या(?:[- ]क्या)? (?:है|हैं) (?:आपके|आप के) पास"
-    r"|क्या (?:उपलब्ध|स्टॉक में) (?:है|हैं)"
+    r"|(?:क्या (?:उपलब्ध|स्टॉक में)|(?:available|उपलब्ध) क्या) (?:है|हैं)"
+    r"|(?:^|\s)में (?:क्या|कौन[- ]?से)(?:[- ]क्या)?(?: .{1,35})? (?:है|हैं|मिलेगा|मिलेंगे)"
     r"|\b(?:aapke paas|aap ke paas).*(?:kya|kaun).*(?:hai|hain)\b"
     r"|உங்களிடம்.*என்ன.*(?:இருக்கு|கிடைக்கும்)|என்னென்ன.*(?:கையிருப்பு|ஸ்டாக்)"
     r"|(?:तुमच्याकडे|आपल्याकडे).*(?:काय|कोणता|कोणते).*(?:आहे|आहेत|मिळेल)"
@@ -120,7 +125,7 @@ STOCK_OVERVIEW = re.compile(
 )
 STOCK_QUESTION = re.compile(
     r"\b(?:do you (?:have|carry|stock)|(?:is|are) .+ (?:in stock|available)|how many .* (?:in stock|available))\b"
-    r"|(?:आपके पास|आप के पास|तुम्हारे पास|आपके यहाँ).+ (?:है|हैं|मिलेगा|मिलेगी|मिलेंगे)"
+    r"|(?:आपके पास|आप के पास|तुम्हारे पास|आपके यहाँ|(?:distributor|डिस्ट्रिब्यूटर) के पास).+ (?:है|हैं|मिलेगा|मिलेगी|मिलेंगे)"
     r"|(?:स्टॉक|stock) (?:है क्या|में है|में हैं|कितना है)|कितने पीस (?:हैं|उपलब्ध)"
     r"|உங்களிடம்.+(?:இருக்கிறதா|கிடைக்குமா|இருக்கா)"
     r"|(?:तुमच्याकडे|आपल्याकडे|स्टॉकमध्ये).+(?:आहे|आहेत|मिळेल)|(?:आहे|आहेत|मिळेल) का[।.!? ]*$"
@@ -461,6 +466,7 @@ def quantity_replacement(text):
     if BOX_RE.search(wording) or len(set(re.findall(r"\bp\d{3}\b", wording))) > 1:
         return None
     wording = acknowledgement(re.sub(r"\bp\d{3}\b", " ", PACK_RE.sub(" ", wording)))
+    wording = re.sub(r"^(?:(?:जी|ठीक है) )?एक काम (?:कीजिए|कीजिये) ", "", wording)
     if change := FROM_TO_QUANTITY.search(wording):
         old = change["old"] or change["previous"]
         new = change["new"] or change["requested"]
@@ -519,6 +525,18 @@ def catalog_candidates(text, products, *, match_pack=True):
     return names
 
 
+def stock_pack_candidates(text, products, stock_scope):
+    """Resolve a bare pack size against the last named inventory answer."""
+    if not stock_scope or catalog_candidates(text, products, match_pack=False):
+        return []
+    pack = PACK_RE.search(speech_text(text))
+    if not pack:
+        return []
+    size = pack_key(*pack.groups())
+    return [products[sku] for sku in stock_scope
+            if (match := PACK_RE.fullmatch(products[sku]["pack"].casefold())) and pack_key(*match.groups()) == size]
+
+
 def replacement_candidates(text, products, cart, previous):
     named = catalog_candidates(text, products)
     if len(named) == 1:
@@ -554,8 +572,10 @@ def shelf_report(text, products, focus=None):
     return sku, quantity if 0 <= quantity <= 10000 else None
 
 
-def local_turn(text, phase, products, focus=None, pending=None, *, retailer_name=None, cart=None, stock_browsing=False):
-    turn = _local_turn(text, phase, products, focus, pending, retailer_name=retailer_name, cart=cart, stock_browsing=stock_browsing)
+def local_turn(text, phase, products, focus=None, pending=None, *, retailer_name=None, cart=None,
+               stock_browsing=False, stock_scope=()):
+    turn = _local_turn(text, phase, products, focus, pending, retailer_name=retailer_name, cart=cart,
+                       stock_browsing=stock_browsing, stock_scope=stock_scope)
     unresolved = turn.intent == "clarify" or turn.intent == "edit" and not any(line.sku for line in turn.lines)
     if phase == "review" and unresolved and unclear_confirmation_reply(text):
         # Stay on the read-back: the engine re-asks "place this order? yes or no" because the
@@ -564,7 +584,8 @@ def local_turn(text, phase, products, focus=None, pending=None, *, retailer_name
     return turn
 
 
-def _local_turn(text, phase, products, focus=None, pending=None, *, retailer_name=None, cart=None, stock_browsing=False):
+def _local_turn(text, phase, products, focus=None, pending=None, *, retailer_name=None, cart=None,
+                stock_browsing=False, stock_scope=()):
     value = normalize(text)
     control = explicit_control(value, phase, retailer_name)
     phrase = acknowledgement(text)
@@ -671,7 +692,7 @@ def _local_turn(text, phase, products, focus=None, pending=None, *, retailer_nam
             and not QUANTITY_RE.search(PACK_RE.sub("", re.sub(r"\bp\d{3}\b", "", speech_text(text))))):
         inquiry = previous_inquiry
     if inquiry:
-        matches = catalog_candidates(text, products)
+        matches = catalog_candidates(text, products) or stock_pack_candidates(text, products, stock_scope)
         if len(matches) == 1:
             sku = matches[0]["id"]
         else:
@@ -704,6 +725,8 @@ def _local_turn(text, phase, products, focus=None, pending=None, *, retailer_nam
     for chunk in filter(str.strip, chunks):
         normalized = speech_text(chunk)
         matches = catalog_candidates(chunk, products)
+        if not pending and not removal_requested(chunk):
+            matches = matches or stock_pack_candidates(chunk, products, stock_scope)
         if conflicting_product(chunk):
             lines.append(LineIntent(evidence=chunk))
             continue
