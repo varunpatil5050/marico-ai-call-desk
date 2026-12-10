@@ -1,6 +1,8 @@
 # Marico prototype validation
 
-The latest prototype passes 100 Python tests and five JavaScript playback tests. All 26 scripted scenarios pass. New Gujarati, Telugu, Kannada and Bengali tests use the assigned workbook retailers and verify localized stock and price queries, cart revision, explicit consent and simulated distributor acknowledgement. The archived microphone traces below are from earlier builds. Final microphone validation and the release latency targets remain open.
+The `097bab0` prototype passes 123 Python tests, including eight distributor fault tests, and six JavaScript playback tests. All 26 scripted scenarios pass. Coverage includes localized checkout and the regression for repeated pack-choice prompts across all eight supported call languages. The archived microphone traces below are from earlier builds. Final microphone validation and the release latency targets remain open.
+
+The refreshed starter ZIP was tested from a clean extraction with all pinned dependencies already installed in Anaconda. With provider credentials absent, the in-process HTTP checks returned 200 for the desk, browser JavaScript, liveness, readiness and the 100-retailer bootstrap. The working copy's launcher detected configured voice credentials, but the execution environment denied the loopback socket and could not resolve the Sarvam API hostname. The live browser launch, fresh dependency download and microphone trials remain unverified.
 
 ## Transcript replay
 
